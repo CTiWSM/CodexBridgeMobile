@@ -1,0 +1,61 @@
+<p align="center"><img src="docs/images/bridge-mobile.svg" width="100%" alt="Codex Bridge Mobile — Windows and Android"></p>
+
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://github.com/CTiWSM/CodexBridgeMobile/releases/latest">Download</a> ·
+  <a href="docs/installation.md">Setup</a> ·
+  <a href="docs/architecture.md">How it works</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+**Continue a Windows Codex conversation from Android.** Check a reply while away from your desk, attach a photo or a document, and queue a follow-up in the original conversation. Windows stays in charge of the project files, tools and approvals.
+
+This independent community project uses the experimental Codex app-server protocol. It is unaffiliated with OpenAI, Microsoft and Tailscale. See the [custom license](LICENSE) before using or distributing it.
+
+## Download v1.4.0
+
+| Device | Package | Requirements |
+| --- | --- | --- |
+| Computer | [Windows x64 installer](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.4.0/CodexBridgeMobile-1.4.0-windows-x64.msi) | Windows 10/11 x64 and a running, signed-in Codex desktop client |
+| Phone | [Universal Android APK](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.4.0/CodexBridgeMobile-1.4.0-android.apk) | Android 11+ with camera and current Android System WebView |
+| Browser | Optional HTTPS client served by the PC | Trust the public CA from your own workstation first |
+
+Check the [release hashes](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.4.0/SHA256SUMS.txt). The Windows installer is **unsigned**. The Android APK is signed with the project's release certificate. No local build tools, ADB or separate OpenAI API key are required for normal use. Codex account limits still apply.
+
+## Pair in four steps
+
+1. Install the MSI and open **Codex Bridge Mobile** from the Start menu. Set a separate connection password.
+2. Under **Networks**, select a private IPv4 connection, click **Save & start**, then **Allow in firewall**. Review the Windows elevation request.
+3. Install the APK. On Windows, select **Android QR**. On the phone, scan the code, compare the certificate fingerprint and choose an available route.
+4. Enter the password on the phone and approve the new device on the PC. Open **My chats → Add chats**, or create a conversation in an existing project.
+
+Keep the computer awake. For use away from the LAN, connect both devices to Tailscale and select the intended Android peer in the Windows panel. Never forward the service port through your router.
+
+## From a phone
+
+<table>
+<tr><td width="33%"><img src="docs/images/en-drawer.png" alt="Search and add conversations"></td><td width="33%"><img src="docs/images/en-conversation.png" alt="Review a reply with a table and attachments"></td><td width="33%"><img src="docs/images/en-attachments.png" alt="Choose camera, photos or a file"></td></tr>
+<tr><td>Find a project</td><td>Read the reply</td><td>Send a follow-up</td></tr>
+</table>
+
+These captures use the actual web interface with synthetic data. [Reproduce the screenshots](docs/build.md#interface-tests).
+
+- **Keep context.** Add or remove existing chats, create a new chat, load earlier messages and check the native queue. Removing an entry leaves the original on Windows.
+- **Send mixed attachments.** Photos use local image input. Other files are saved on Windows and referenced by path. Each message can include up to 10 files, 100 MB each and 200 MB in total. Retries resume a partial upload.
+- **Choose a connection.** The app checks workstation availability and shows HTTPS response time. Pair once for the selected routes. Android verifies the certificate inside the app.
+- **Unlock with a fingerprint.** Optional Android strong biometric authentication uses a Keystore signing key. Password login remains available.
+- **Use English or Simplified Chinese.** Follow the system language or change it in the client and Windows panel.
+
+> **Trust boundary** · Every paired client that signs in can browse the main conversation directory, add conversations and submit tasks with your Codex permissions. The shared list is for organization. Removing a chat does not revoke a device. Use **Security → Revoke all devices** if a phone is lost.
+
+## Before you deploy
+
+File access depends on the original Codex workspace and its permissions. A new chat may open on the PC when it receives its first task. A desktop approval prompt still needs a person at the computer. This release uses stored IPv4 addresses. When the selected endpoints change, renew the configuration and scan again.
+
+[Installation and recovery](docs/installation.md) · [Build and test](docs/build.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md)
+
+For Windows-to-Ubuntu access over SSH, see the separate [CodexBridge](https://github.com/CTiWSM/CodexBridge) project.
+
+## License
+
+[MIT + NO CLAUDE · Codex Bridge Edition 1.0](LICENSE) is a custom source-available license with additional restrictions. Third-party components retain their own terms.

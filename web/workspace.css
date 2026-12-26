@@ -1,0 +1,55 @@
+/* Shared conversation selection */
+#drawer{display:none;overflow:auto}
+#drawer[open]{display:flex;flex-direction:column}
+#drawer>*{flex-shrink:0}
+#drawer .tools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 13px}
+#drawer .tools button{margin:0;font-size:14px;min-height:44px}
+.tools i,.sources i{display:flex;align-items:center}
+.tools svg{width:18px;height:18px}
+.xrow{display:flex;justify-content:space-between;align-items:center;gap:9px;color:var(--quiet);font-size:12.5px}
+.drawerLine{margin-top:10px}
+#drawer #list{flex:1;min-height:120px;max-height:none;margin:2px -5px 10px;padding:0 4px}
+#list button{margin:2px 0;border-radius:14px}
+.threadLabel{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;text-align:left;line-height:1.42}
+.threadLabel b,.threadLabel small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.threadLabel b{font-size:14px;font-weight:570}
+.threadLabel small{font-size:11.5px;color:var(--quiet);font-weight:400}
+#catalogDialog{padding:20px;max-width:480px}
+#catalogDialog[open]{display:flex;flex-direction:column;gap:12px;max-height:92dvh}
+#catalogDialog .top{margin:0}
+#catalogDialog h2{font-size:20px}
+#catalogDialog input,#projects{background:var(--page);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;font-size:14px;color:var(--ink);width:100%}
+#catalogDialog>*:not(#results){flex-shrink:0}
+#catalogDialog #results{overflow:auto;min-height:70px;max-height:47dvh;padding:2px 0}
+#catalogDialog .result{display:flex;align-items:center;gap:12px;padding:11px 7px;margin:0;border-bottom:1px solid var(--line)}
+#catalogDialog .result:has(input:checked){background:var(--tag);border-radius:10px}
+#catalogDialog input[type=checkbox]{flex-shrink:0;width:20px;height:20px;min-height:0;padding:0;appearance:auto;accent-color:var(--primary)}
+#threadTitle{margin-bottom:13px}
+#catalogError{background:var(--amber);color:var(--warn);border-radius:9px;font-size:13px;padding:10px}
+#plusFiles{border-radius:50%;background:var(--tag);color:var(--accent);min-width:38px;min-height:38px}
+#plusFiles svg{width:21px;height:21px}
+#chooseFiles .sources{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.sources button{background:var(--page);border:1px solid var(--line);min-height:90px;display:flex;flex-direction:column;align-items:center;gap:9px;font-size:14px;border-radius:15px}
+.sources i{color:var(--accent)}
+.sources svg{width:26px;height:26px}
+.fileChips{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:6px 0 10px;scroll-snap-type:x proximity;overscroll-behavior:contain}
+.fileChips[hidden],#transfer[hidden],#againUpload[hidden],#cancelUpload[hidden]{display:none}
+.chip{flex:0 0 auto;display:flex;max-width:min(250px,68vw);gap:9px;align-items:center;background:var(--bg);border:1px solid var(--line);padding:6px 8px;border-radius:13px;scroll-snap-align:start}
+.chip img,.chip .badge{width:42px;height:42px;object-fit:cover;border-radius:9px;flex-shrink:0}
+.chip .badge{color:var(--accent);background:var(--tag);display:grid;place-items:center;font-size:10px;font-weight:650}
+.chip .threadLabel b{font-size:12.5px}
+.chip button{min-width:30px;min-height:34px;padding:3px}
+.chip svg{height:16px;width:16px}
+#transfer{padding:2px 5px 6px}
+#transfer progress{height:6px;width:100%;accent-color:var(--accent)}
+#transfer .text{white-space:nowrap;flex:none}
+#transferText{overflow-wrap:anywhere;color:var(--accent)}
+#transfer.fault #transferText{color:var(--warn)}
+#reviewFiles{margin-bottom:8px}
+#composer .sendbar{gap:9px}
+#composer .sendbar span{font-size:11.5px}
+#composer:has(#fileChips:not([hidden])) #body{min-height:36px}
+@media(max-height:550px){#catalogDialog[open]{gap:6px;padding:13px}#catalogHint{display:none}#chooseFiles .sources button{min-height:65px}.chip img,.chip .badge{width:32px;height:32px}}
+
+.language{margin-left:auto;font-size:13px;color:var(--accent);border:1px solid var(--line)}
+#drawer .tools button{font-size:13px;line-height:1.2}

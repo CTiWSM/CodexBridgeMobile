@@ -1,0 +1,57 @@
+<p align="center"><img src="docs/images/bridge-mobile.svg" width="100%" alt="Codex Bridge Mobile"></p>
+
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="https://github.com/CTiWSM/CodexBridgeMobile/releases/latest">下载最新版</a> ·
+  <a href="docs/installation.md">安装与恢复</a> ·
+  <a href="docs/architecture.md">架构</a> ·
+  <a href="SECURITY.md">安全说明</a>
+</p>
+
+**离开电脑也能用手机继续 Windows 上的 Codex 对话。** 在 Android 上查看进度、补充照片和文件，或把下一条指令加入原生队列。项目文件和工具留在 Windows，原对话的权限继续生效。
+
+本项目由社区独立维护，与 OpenAI、Microsoft 和 Tailscale 无隶属关系。使用了实验性的 Codex app-server 接口。使用和分发前请阅读[自定义许可协议](LICENSE)。
+
+## 下载 v1.4.0
+
+| 设备 | 安装包 | 使用条件 |
+| --- | --- | --- |
+| 电脑 | [Windows x64 安装程序](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.4.0/CodexBridgeMobile-1.4.0-windows-x64.msi) | Windows 10/11 x64，Codex 桌面客户端已启动并登录 |
+| 手机 | [Android 通用安装包](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.4.0/CodexBridgeMobile-1.4.0-android.apk) | Android 11 及以上、相机和更新后的系统 WebView |
+| 浏览器 | 使用电脑提供的 HTTPS 网页 | 可选，需单独信任自己电脑导出的公共 CA |
+
+请先核对[文件校验值](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.4.0/SHA256SUMS.txt)。Windows 安装包**未签名**，Android 安装包使用项目独立的发布证书签名。正常使用无需自行安装 Python、配置开发环境、开启 USB 调试或提供额外的 OpenAI API 密钥。原有 Codex 账号的用量限制仍然生效。
+
+## 首次连接
+
+1. 安装 MSI，在开始菜单打开 **Codex Bridge Mobile**。设置独立的连接密码。
+2. 打开「网络」，选择允许连接的局域网地址。点击「保存并启动」，再点「放行防火墙」，核对 Windows 管理员提示。
+3. 手机安装 APK。在 Windows 端点击「Android 扫码」，用手机应用扫描二维码。核对电脑和手机显示的证书指纹，选择可用线路。
+4. 在手机上输入连接密码，在电脑上确认新设备。打开「我的对话」，可纳入已有对话，或在已有项目中新建对话。
+
+日常使用需保持电脑开机并联网。异地访问时，可在两台设备连接 Tailscale 后，在 Windows 面板中指定需要访问的 Android 设备。不要在路由器上将服务端口映射到公网。
+
+## 界面与操作
+
+<table>
+<tr><td width="33%"><img src="docs/images/zh-drawer.png" alt="共享对话目录"></td><td width="33%"><img src="docs/images/zh-conversation.png" alt="带附件与表格的对话"></td><td width="33%"><img src="docs/images/zh-attachments.png" alt="拍照、相册及文件"></td></tr>
+<tr><td>查找项目</td><td>查看回复</td><td>发送附件</td></tr>
+</table>
+
+截图来自真实网页界面，使用虚构项目和示例对话。[重新生成截图](docs/build.md#interface-tests)。
+
+- **共用对话名单**。多选纳入、搜索、移除和新建。可加载较早消息，查看阶段更新和原生队列。
+- **混合附件**。图片通过原生图片输入发送，普通文件保存到 Windows 后通过路径引用。每条最多 10 个附件，单个 100 MB，合计 200 MB。传输中断后支持手动重试续传。
+- **多条线路**。自动检测已配置的网络和 HTTPS 响应时间。Android 在应用内验证服务器证书。
+- **指纹登录**。可选用 Android 强生物认证和系统密钥库签名，也可随时改用连接密码。
+- **中英文界面**。支持跟随系统语言和手动切换。
+
+> **授权范围**　已配对且通过登录的设备可以检索未归档主对话，自行纳入并下达任务。移除对话会保留电脑原件，无法阻止已经配对的设备再次纳入。手机丢失时，请立即在 Windows「安全」中撤销配对。
+
+普通文件能否读取取决于原项目的权限。首次派发任务可能在 Windows 上打开对应的对话页。电脑端的批准请求仍需本人处理。更换电脑网络地址后需要更新配置并重新配对。
+
+[安装与恢复](docs/installation.md) · [构建和测试](docs/build.md) · [版本记录](CHANGELOG.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
+
+如需从 Windows 通过 SSH 控制 Ubuntu 上的 Codex，请参阅姊妹项目 [CodexBridge](https://github.com/CTiWSM/CodexBridge)。
+
+本项目采用 [MIT + NO CLAUDE · Codex Bridge Edition 1.0](LICENSE) 自定义源码许可，包含额外使用限制。第三方组件保留各自的许可条款。

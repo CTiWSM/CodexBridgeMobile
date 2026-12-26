@@ -1,0 +1,285 @@
+"""HTTPS UI for opt-in Windows Codex sessions. No LAN filesystem, SSH or shell endpoint."""
+import asyncio,contextlib,ipaddress,json,os,ssl,socket,threading,time,re,sys
+from pathlib import Path
+import uvicorn
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse,FileResponse
+from starlette.routing import Route
+from starlette.requests import Request
+from private_store import HOME,ROOT,read,write,PORT,sha
+from native_bridge import Desktop,BridgeFault
+from security import Gate,COOKIE
+from biometric import Fingerprints,Denied
+from library import Library,snapshot
+from mobile_files import CHUNK
+from networks import addresses,still_bound
+from pairing import Broker,valid_invite
+
+PUBLIC=ROOT/'web'
+ASSETS={'i18n.js','transport.js','','index.html','style.css','app.js','workspace.js','workspace.css','sw.js','manifest.webmanifest','icon192.png','icon512.png',
+        'markdown-it/markdown-it.min.js','dompurify/purify.min.js','katex/katex.min.js',
+        'katex/contrib/auto-render.min.js','katex/katex.min.css'}
+SECURITY={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
+ 'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Resource-Policy':'same-origin',
+ 'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'",
+ 'Permissions-Policy':'camera=(), microphone=(), geolocation=(), usb=(), payment=()',
+ 'X-Content-Type-Options':'nosniff'}
+def now():return int(time.time())
+def issue(msg,status=400):return JSONResponse({'error':msg},status_code=status)
+
+class Site:
+    def __init__(self,routes,gate=None,desktop=None):
+        self.routes=routes
+        self.host=read('host.dat')
+        self.gate=gate or Gate()
+        self.broker=Broker(self.gate)
+        self.fingerprints=Fingerprints(self.gate)
+        self.desktop=desktop or Desktop()
+        self.library=Library(self.desktop) if hasattr(self.desktop,'serial') else None
+        self.upload_capacity=asyncio.Semaphore(2)
+        self.capacity=asyncio.Semaphore(4)
+        self.last={}
+        self.stats={'started':now(),'shell':0,'pair':0,'login':0,'read':0,'queue':0,'render':0,'logout':0}
+        self.stats.update(bio_start=0,bio_enable=0,bio_login=0,bio_disable=0,bio_deny=0)
+        self.stats.update(catalog=0,added=0,removed=0,created=0,upload=0,attached=0)
+        self.window=0
+        self.hits={}
+        self.app=Starlette(routes=[Route('/{path:path}',self.handle,methods=['GET','POST','HEAD'])])
+    def metric(self,key,ip):
+        self.stats[key]+=1
+        self.stats['last']=now()
+        self.stats['route']=self.routes[ip]['kind']
+        self.stats['event']=key
+        if key!='read' or time.monotonic()-self.window>10:
+            self.window=time.monotonic()
+            with contextlib.suppress(Exception):write('status.dat',self.stats)
+    def hosts(self,ip):
+        if self.routes[ip]['kind']=='tailscale':return {ip+':'+str(PORT)}
+        permitted={self.host['name']}
+        if ip in self.host['addresses']:permitted.add(ip)
+        return {h+':'+str(PORT) for h in permitted}
+    def limit(self,client):
+        t=time.monotonic()
+        if len(self.hits)>1024:self.hits={k:v for k,v in self.hits.items() if t-v[0]<20}
+        if len(self.hits)>2048:return False
+        when,count=self.hits.get(client,(t,0))
+        if t-when>10:when,count=t,0
+        self.hits[client]=when,count+1
+        return count<600
+    async def handle(self,request):
+        try:
+            response=await self.dispatch(request)
+        except BridgeFault as e:
+            code=str(e)
+            response=issue(code if code in ('INVALID','DENIED','TIMEOUT','DESKTOP','REJECTED','PAGE','WORKSPACE','UNCERTAIN',
+               'UPLOAD','LIMIT','FILE_TYPE','IMAGE','INCOMPLETE','CHECKSUM','SPACE','OFFSET','CONFLICT','CREATE_CHECK') else 'SERVICE',409)
+        except Exception:response=issue('SERVICE',503)
+        response.headers.update(SECURITY)
+        return response
+    async def dispatch(self,r:Request):
+        host=r.headers.get('host','').lower()
+        path=r.path_params['path']
+        local=r.scope['server'][0];peer=r.client.host
+        if r.scope['scheme']!='https' or local not in self.routes or host not in self.hosts(local):return issue('HOST',403)
+        if ipaddress.ip_address(peer) not in ipaddress.ip_network(self.routes[local]['network']):return issue('LAN',403)
+        if not self.limit(peer):return issue('RATE',429)
+        if r.method in ('GET','HEAD'):
+            if path not in ASSETS and not re.fullmatch(r'katex/fonts/KaTeX_[A-Za-z0-9_-]+\.woff2',path):return issue('UNKNOWN',404)
+            if not path:path='index.html'
+            if path=='index.html':self.metric('shell',local)
+            if not (PUBLIC/path).is_file():return issue('UNKNOWN',404)
+            mime={'.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json',
+                  '.html':'text/html','.png':'image/png','.woff2':'font/woff2'}[Path(path).suffix]
+            return FileResponse(PUBLIC/path,media_type=mime)
+        chunk=path=='api/upload/chunk'
+        if (r.headers.get('origin')!='https://'+host or r.headers.get('x-mobile')!='1'
+            or r.headers.get('sec-fetch-site','same-origin')!='same-origin'
+            or r.headers.get('content-type','').split(';')[0]!=('application/octet-stream' if chunk else 'application/json')):return issue('ORIGIN',403)
+        device=r.cookies.get(COOKIE,'')
+        session=r.headers.get('x-session','')
+        if chunk:
+            if not await asyncio.to_thread(self.gate.authorize,host,device,session,True):return issue('LOCKED',401)
+            if self.upload_capacity.locked():return issue('BUSY',429)
+            async with self.upload_capacity:
+                try:
+                    length=int(r.headers['content-length'])
+                    if length<1 or length>CHUNK or 'transfer-encoding' in r.headers:return issue('SIZE',413)
+                    offset=int(r.headers['x-offset'])
+                    raw=await asyncio.wait_for(r.body(),120)
+                    if len(raw)!=length:return issue('SIZE',413)
+                except (ValueError,KeyError,asyncio.TimeoutError):return issue('INVALID')
+                if not await asyncio.to_thread(self.gate.authorize,host,device,session):return issue('LOCKED',401)
+                result=await asyncio.to_thread(self.desktop.uploads.put,r.headers.get('x-message'),r.headers.get('x-file'),
+                                      sha(device),offset,r.headers.get('x-sha256'),raw)
+                return JSONResponse(result)
+        try:
+            n=int(r.headers['content-length'])
+            if n<2 or n>98000 or 'transfer-encoding' in r.headers:return issue('SIZE',413)
+            payload=await asyncio.wait_for(r.body(),6)
+            if len(payload)!=n:return issue('SIZE',413)
+            data=json.loads(payload)
+            if not isinstance(data,dict):raise ValueError
+        except Exception:return issue('INVALID')
+        device=r.cookies.get(COOKIE,'');pair=data.get('pair','')
+        if path=='api/identify':
+            ticket=valid_invite(host,pair)
+            mode='pair' if ticket else await asyncio.to_thread(self.gate.mode,host,device,pair)
+            if mode=='pair':self.metric('pair',local)
+            profile=await asyncio.to_thread(self.fingerprints.profile,host,device) if mode=='paired' else 'none'
+            if ticket and ticket['android']:profile='eligible'
+            return JSONResponse({'mode':mode,'biometric':profile,'approve':bool(ticket and ticket['approve'])})
+        if path=='api/login':
+            if set(data)-{'pair','password','proofs'}:return issue('INVALID')
+            if valid_invite(host,pair):
+                code,session,created=await self.broker.join(host,pair,device,data.get('proofs'),data.get('password',''),peer)
+            else:
+                code,session,created=await asyncio.to_thread(self.gate.login,host,device,pair,data.get('password',''))
+            if code!='ok':return issue(code.upper(),429 if code in ('rate','busy') else 403)
+            self.metric('login',local)
+            reply=JSONResponse({'session':session})
+            if created:reply.set_cookie(COOKIE,created,max_age=90*86400,samesite='strict',secure=True,httponly=True,path='/')
+            return reply
+        session=r.headers.get('x-session','')
+        if path.startswith('api/biometric/'):
+            try:
+                if path=='api/biometric/start' and set(data)=={'action'}:
+                    nonce=await asyncio.to_thread(self.fingerprints.begin,host,device,session,data['action'])
+                    self.metric('bio_start',local)
+                    return JSONResponse({'nonce':nonce})
+                if path=='api/biometric/finish' and set(data)=={'action','nonce','public','signature'}:
+                    token=await asyncio.to_thread(self.fingerprints.finish,host,device,session,**data)
+                    self.metric('bio_login' if token else 'bio_enable',local)
+                    return JSONResponse({'session':token} if token else {'ok':True})
+                if path=='api/biometric/disable' and data=={}:
+                    await asyncio.to_thread(self.fingerprints.disable,host,device,session)
+                    self.metric('bio_disable',local)
+                    return JSONResponse({'ok':True})
+                return issue('INVALID')
+            except Denied:
+                self.metric('bio_deny',local)
+                return issue('BIOMETRIC',403)
+        def allowed(interactive=False):return self.gate.authorize(host,device,session,interactive)
+        if not await asyncio.to_thread(allowed,path in ('api/send','api/catalog','api/selection','api/create','api/upload/begin') or data.get('touch') is True):return issue('LOCKED',401)
+        if path=='api/logout':
+            self.gate.logout(session);self.metric('logout',local)
+            return JSONResponse({'ok':True})
+        if path=='api/list':
+            return JSONResponse({**snapshot(),'route':self.routes[local]['kind'],'label':self.routes[local].get('label','LAN')})
+        if path=='api/seen':
+            self.metric('render',local)
+            return JSONResponse({'ok':True})
+        if self.capacity.locked():return issue('BUSY',429)
+        async with self.capacity:
+            if path=='api/catalog' and set(data)<={'refresh'}:
+                result=await asyncio.to_thread(self.library.catalog,data.get('refresh') is True)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                self.metric('catalog',local)
+                return JSONResponse(result)
+            if path=='api/selection' and set(data)=={'action','ids','version'}:
+                result=await asyncio.to_thread(self.library.change,data['action'],data['ids'],data['version'],allowed)
+                self.metric('added' if data['action']=='add' else 'removed',local)
+                return JSONResponse(result)
+            if path=='api/create' and set(data)=={'project','title','mid','version'}:
+                result=await asyncio.to_thread(self.library.create,data['project'],data['title'],data['mid'],data['version'],allowed)
+                self.metric('created',local)
+                return JSONResponse(result)
+            if path=='api/upload/begin' and set(data)=={'id','mid','files'}:
+                result=await asyncio.to_thread(self.desktop.uploads.begin,data['id'],data['mid'],sha(device),data['files'])
+                self.metric('upload',local)
+                return JSONResponse(result)
+            if path=='api/upload/cancel' and set(data)=={'mid'}:
+                return JSONResponse(await asyncio.to_thread(self.desktop.uploads.cancel,data['mid'],sha(device)))
+            if path=='api/messages' and set(data)<={'id','page','touch'}:
+                if data.get('page') and (not isinstance(data['page'],str) or len(data['page'])>32):return issue('INVALID')
+                result=await asyncio.to_thread(self.desktop.fetch,data.get('id'),data.get('page'))
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                self.metric('read',local)
+                return JSONResponse(result)
+            if path=='api/send' and set(data) in ({'id','mid','text'},{'id','mid','text','attachments'}):
+                attach=data.get('attachments') is True
+                result=await asyncio.to_thread(self.desktop.enqueue,data['id'],data['mid'],data['text'],allowed,sha(device) if attach else None)
+                if attach:self.metric('attached',local)
+                self.metric('queue',local)
+                return JSONResponse(result)
+        return issue('UNKNOWN',404)
+
+def bindings():
+    try:routes=addresses()
+    except Exception:routes={}
+
+    return routes
+
+async def serve_all(instances):
+    # All listeners use one event loop, one password gate and one native queue.
+    async def run(server,sockets):
+        try:await server.serve(sockets=sockets)
+        finally:
+            for s,_ in instances:s.should_exit=True
+    await asyncio.gather(*(run(s,ss) for s,ss in instances))
+
+def runtime():
+    import ctypes
+    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+    kernel.CreateMutexW.restype=ctypes.c_void_p
+    kernel.CreateMutexW.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_wchar_p]
+    guard=kernel.CreateMutexW(None,False,'Local\\CBMCommunity-'+sha(str(HOME))[:20])
+    if not guard or ctypes.get_last_error()==183:return
+    if not read('login.dat') or not read('host.dat') or not read('networks.dat'):return
+    (HOME/'stop').unlink(missing_ok=True)
+    while not (HOME/'stop').exists():
+        routes=bindings()
+        if not routes:
+            write('running.dat',dict(pid=os.getpid(),routes={},stamp=now(),state='disconnected'))
+            for _ in range(20):
+                if (HOME/'stop').exists():return
+                time.sleep(1)
+            continue
+        site=Site(routes)
+        sockets=[]
+        try:
+            groups={}
+            for ip,route in routes.items():
+                listener=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+                listener.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+                listener.bind((ip,PORT));listener.listen(32);sockets.append(listener)
+                groups.setdefault(route['kind']=='tailscale',[]).append(listener)
+            instances=[]
+            for vpn,ss in groups.items():
+                folder=HOME
+                secret=site.host['unlock']
+                server=uvicorn.Server(uvicorn.Config(site.app,host='127.0.0.1',port=PORT,log_config=None,
+                    loop='asyncio',http='h11',ws='none',lifespan='off',proxy_headers=False,access_log=False,
+                    server_header=False,log_level='critical',timeout_keep_alive=8,limit_concurrency=36,
+                    ssl_certfile=str(folder/'server.crt'),ssl_keyfile=str(folder/'server.key'),
+                    ssl_keyfile_password=secret,ssl_version=ssl.PROTOCOL_TLS_SERVER))
+                instances.append((server,ss))
+            stopped=threading.Event()
+            def watcher(services=instances,active=site,done=stopped,current=routes):
+                def end():
+                    for service,_ in services:service.should_exit=True
+                elapsed=0
+                while not done.wait(1):
+                    elapsed+=1
+                    if (HOME/'stop').exists() or not (HOME/'login.dat').is_file():return end()
+                    if elapsed%4==0 and not still_bound(current):return end()
+                    if elapsed%20==0:
+                        if active.desktop.serial.acquire(blocking=False):
+                            try:active.desktop.release()
+                            finally:active.desktop.serial.release()
+                    if elapsed%55==0:
+                        if bindings()!=current:return end()
+            threading.Thread(target=watcher,daemon=True).start()
+            write('running.dat',dict(pid=os.getpid(),routes=routes,stamp=now(),state='listening'))
+            try:asyncio.run(serve_all(instances))
+            finally:stopped.set()
+        finally:
+            for listener in sockets:listener.close()
+            site.desktop.close()
+            write('running.dat',dict(pid=os.getpid(),routes={},stamp=now(),state='stopped'))
+        if not (HOME/'stop').exists():time.sleep(2)
+
+if __name__=='__main__':
+    try:runtime()
+    except Exception:
+        with contextlib.suppress(Exception):write('running.dat',dict(pid=os.getpid(),routes={},stamp=now(),state='error'))
+        raise

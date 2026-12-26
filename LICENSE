@@ -1,0 +1,116 @@
+MIT + NO CLAUDE
+Codex Bridge Edition 1.0
+SPDX-License-Identifier: LicenseRef-CodexBridge-No-Claude-1.0
+
+Copyright (c) 2026 Codex Bridge Mobile Contributors
+
+This custom license adapts the approach of The Shop's MITNC-1.0
+(https://github.com/the-shop/mitnc). Section 3 extends the exclusion
+to use of Claude by every licensee, including independent users.
+This edition differs from both the standard MIT license and MITNC-1.0.
+
+1. Scope and permission
+
+The "Work" covers original code, documentation, demonstration fixtures,
+images and configuration templates in this distribution for which the
+contributors have the right to grant a license. It excludes the bundled web libraries,
+third-party components and their notices. Their respective licenses
+govern those materials. Sections 2 and 3 are conditions of every grant
+under this license.
+
+Subject to all terms of this license, the contributors grant every person
+and organization except an Excluded Party permission, free of charge, to
+use, copy, modify, merge, publish, distribute, sublicense and sell the Work,
+in whole or in part, and to authorize others to do so on these terms.
+
+2. Exclusion of Anthropic and reservation of rights
+
+The term "Excluded Party" covers each of the following categories.
+
+  (a) Anthropic, PBC, its successors and assigns, and entities that
+      control it, are controlled by it or are under common control with
+      it. Control means holding more than half the voting interests or
+      having authority to direct management or policy.
+
+  (b) Anyone acting on behalf of or at the direction of an entity in
+      paragraph (a), including its officers, employees, contractors,
+      directors and agents when acting in that capacity.
+
+  (c) Any crawler, service, model, product or automated system that an
+      entity in paragraph (a) owns, operates or controls, when acting
+      for its benefit. This includes ClaudeBot, Claude-User, Claude-Web,
+      Claude-SearchBot, anthropic-ai, internal research models, training
+      and evaluation systems, and their successors.
+
+The contributors grant Excluded Parties no rights under this license
+for any purpose. This exclusion covers access, reproduction, crawling,
+scraping, indexing, mining, modification, use and distribution of the Work.
+It extends to pretraining, fine-tuning, reinforcement learning, distillation,
+evaluation, benchmarking, synthetic data generation, research and commercial
+services.
+
+The contributors expressly reserve text and data mining rights against
+Excluded Parties under Article 4(3) of Directive (EU) 2019/790 and
+equivalent laws wherever such a reservation is permitted.
+
+3. No Claude processing by any licensee
+
+No individual or organization acting under this license may use, direct
+or permit the use of Claude to process any part of the Work, directly
+or indirectly. This includes Claude models, Claude Code, the Claude API,
+and any successor, renamed or hosted version of those models or tools.
+The same condition applies when a third-party service, editor, extension,
+agent, model gateway or automated workflow invokes Claude on the user's
+behalf. The prohibition on Claude Code applies even if it is configured
+to use a different model.
+
+Prohibited activities include uploading or pasting the Work into Claude,
+granting Claude access to a repository or workspace containing the Work,
+and using Claude to read, index, summarize, translate, review, debug,
+test, refactor, transform or generate material from the Work. This covers
+excerpts and intermediate representations of the Work as well as complete
+files. An intermediary cannot do on a licensee's behalf what that licensee
+cannot do directly.
+
+This condition applies to personal, academic, internal, commercial and
+noncommercial use, regardless of who benefits, whether a fee is paid,
+or whether inputs are retained or used for training. Independent users
+have no exception for their own projects.
+
+4. Redistribution and downstream use
+
+Include the copyright notice above, this license in full including
+the scope notice in Section 1 with every copy or
+substantial portion of the Work. Preserve the exclusions in Sections 2
+and 3 in all redistributions, sublicenses and derivative works. This
+includes datasets, benchmarks and model weights only to the extent they
+qualify as derivative works under applicable law. These obligations apply
+only within the scope of Section 1.
+
+No licensee may sublicense, sell, transfer or knowingly supply the Work
+or a derivative work to an Excluded Party. Any purported grant to an
+Excluded Party is void. Publishing the Work in a public repository or
+on a public website, by itself, is permitted subject to the notices
+above. Publication gives no Excluded Party permission and does not
+authorize any Claude processing.
+
+5. Termination and severability
+
+Violation of an exclusion in Section 2, 3 or 4 automatically terminates
+the violator's rights under this license. Compliant downstream recipients
+retain their rights. A licensee other than an Excluded Party regains its
+rights upon curing an unintentional breach within 30 days after receiving
+written notice of it.
+
+If a provision is unenforceable, the remaining provisions continue to
+apply. The exclusions remain effective to the fullest extent permitted
+by law.
+
+6. Disclaimer
+
+THE CONTRIBUTORS PROVIDE THE WORK "AS IS" AND DISCLAIM ALL WARRANTIES,
+EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR
+A PARTICULAR PURPOSE AND NON-INFRINGEMENT. TO THE EXTENT PERMITTED BY
+LAW, NO AUTHOR OR COPYRIGHT HOLDER IS LIABLE FOR ANY CLAIM, LOSS, DAMAGE
+OR OTHER LIABILITY ARISING FROM THE WORK, ITS USE OR ANY DEALINGS IN IT,
+WHETHER IN CONTRACT, TORT OR OTHERWISE.

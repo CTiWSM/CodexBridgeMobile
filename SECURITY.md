@@ -1,0 +1,25 @@
+# Security and privacy
+
+## Decide who may pair
+
+Use this project on a private network with devices you control. The shared conversation list lets every paired, signed-in client discover unarchived main chats and add them, read selected history, create conversations, and send tasks. Codex tasks can use files and tools with the permissions of the underlying session. Removing a conversation from the shared list does not revoke device access.
+
+**If a phone is lost**, use the Windows panel to revoke all devices. Change the Bridge password, remove the missing device from Tailscale if applicable, and review recent tasks and approvals. Disconnecting a phone does not cancel tasks already accepted by Codex.
+
+## What is protected
+
+- The listener binds selected private IPv4 interfaces. It checks the network profile, the peer subnet or selected Tailscale source, the HTTPS origin, host and paired credential. Network restrictions do not replace a password.
+- QR codes are short-lived enrollment capabilities. Keep them confidential. Windows approval is on by default. For Android compare the fingerprint with the Windows panel before entering the password. The APK trusts the pinned leaf for its own transport. The browser workflow changes the device trust store when you install its optional public CA.
+- Windows user-specific data protection wraps local records. The password verifier uses scrypt. The workstation key file is encrypted. CA signing keys are generated in memory. These measures do not protect a compromised Windows account or an unlocked phone.
+- Biometric login uses an Android Keystore key and a one-use request tied to the selected endpoint. Re-enroll with the password after a biometric key is invalidated. Fingerprint templates are handled by Android. Do not enroll biometrics belonging to untrusted people on the device.
+- Pairing records expire after 90 days. Login sessions have a 15-minute idle and two-hour absolute timeout. The client locks on return after a minute in the background. An unsent draft can be retained temporarily in memory during file selection.
+- Files are staged in chunks, integrity checked and assigned random disk names. Complete files stay in the Windows user's local application data directory until manually removed. They are ordinary files accessible to that account. Document paths and selected content may be processed by Codex and retained in conversation history. Do not submit private information without authorization.
+- No cloud relay is operated by this project. Codex and optional Tailscale make their own external connections. No telemetry endpoint is required by the bridge.
+
+## Deployment limits
+
+Do not forward the port from the internet, put the service behind a public reverse proxy, trust an unknown QR, or bypass certificate warnings. Use explicit Tailscale access policies. A private network can still contain untrusted devices.
+
+## Reporting
+
+Use GitHub private vulnerability reporting when enabled. Otherwise open a minimal issue requesting a private contact channel. Do not post exploit details, account data, raw logs, pairing images, credentials, machine addresses, attachments or transcripts in public issues.
