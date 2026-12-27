@@ -1,4 +1,4 @@
-"""Private Codex transport for selected local conversations. No shell or arbitrary RPC endpoint."""
+"""Local Codex transport for selected local conversations. No shell or arbitrary RPC endpoint."""
 import os,subprocess,threading,queue,json,time,sqlite3,uuid,base64
 from pathlib import Path
 from private_store import read,write,HOME,stamp,sha
@@ -38,7 +38,7 @@ class RPC:
         self.seq=0
         threading.Thread(target=self.reader,daemon=True).start()
         try:
-            self.rpc('initialize',{'clientInfo':{'name':'codex_bridge_mobile','title':'Codex Bridge Mobile','version':'1.4.0'},
+            self.rpc('initialize',{'clientInfo':{'name':'codex_bridge_mobile','title':'Codex Bridge Mobile','version':'1.5.0'},
                      'capabilities':{'experimentalApi':True}})
             self.send({'method':'initialized'})
         except Exception:
@@ -60,14 +60,18 @@ class RPC:
 
     def rpc(self,op,params):
         if op not in ('initialize','thread/list','thread/read','thread/turns/list','thread/queue/list','thread/queue/add',
-                      'project/list','thread/start','thread/name/set','thread/unsubscribe'):
+                      'thread/queue/update','thread/queue/delete','thread/queue/reorder','model/list','thread/goal/get',
+                      'thread/loaded/list','thread/resume','thread/settings/update','turn/interrupt','turn/steer',
+                      'project/list','thread/fork','thread/start','thread/name/set','thread/unsubscribe','thread/images/read','thread/searchOccurrences','thread/items/read','thread/items/list'):
             raise BridgeFault('INVALID')
         self.seq+=1
         self.send(dict(id=self.seq,method=op,params=params))
         try:message=self.replies.get(timeout=22)
         except queue.Empty:raise BridgeFault('TIMEOUT') from None
         if not message or message.get('id')!=self.seq:raise BridgeFault('DESKTOP')
-        if 'error' in message:raise BridgeFault('REJECTED')
+        if 'error' in message:
+            if op=='thread/items/list' and message['error'].get('code')==-32601:raise BridgeFault('ITEMS_UNSUPPORTED')
+            raise BridgeFault('REJECTED')
         return message['result']
 
     def close(self):
@@ -92,18 +96,20 @@ def only_user_text(m):
 def visible(turn):
     state=turn.get('status','unknown')
     items=turn.get('items') or []
+    from question_codec import is_async,parse_replies
+    items=[m for m in items if not is_async(m) and not parse_replies(m)]
     final=[m for m in items if m.get('type')=='agentMessage' and m.get('phase')=='final_answer']
     legacy=next((m for m in reversed(items) if m.get('type')=='agentMessage'),None) if not final else None
-    messages=[];phase=None
+    messages=[];phase=None;phaseid=None
     for m in items:
         if m.get('type')=='userMessage':
-            messages.append({'role':'user','text':only_user_text(m)[:120000],'client':m.get('clientId')})
+            messages.append({'item':m.get('id'),'role':'user','text':only_user_text(m)[:120000],'client':m.get('clientId')})
         elif m.get('type')=='agentMessage':
             if state=='completed' and (m.get('phase')=='final_answer' or m is legacy and not m.get('phase')):
-                messages.append({'role':'assistant','text':(m.get('text') or '')[:160000]})
+                messages.append({'role':'assistant','text':(m.get('text') or '')[:160000],**({'item':m['id']} if m.get('id') else {})})
             elif state in ('inProgress','interrupted') and m.get('phase') in ('commentary','partial_answer'):
-                phase=(m.get('text') or '')[:6000]
-    if phase and not turn.get('completedAt'):messages.append({'role':'progress','text':phase})
+                phase=(m.get('text') or '')[:6000];phaseid=m.get('id')
+    if phase and not turn.get('completedAt'):messages.append({'role':'progress','item':phaseid,'text':phase})
     return dict(id=turn['id'],state=state,started=turn.get('startedAt'),ended=turn.get('completedAt'),messages=messages)
 
 
@@ -118,16 +124,32 @@ class Desktop:
         self.owned=set()
         from mobile_files import Uploads
         self.uploads=Uploads(self,HOME)
+        from output_files import Outputs
+        from inbox import Inbox
+        self.outputs=Outputs(self)
+        self.inbox=Inbox(self)
         self.db=sqlite3.connect(HOME/'delivery.sqlite',check_same_thread=False,timeout=5)
         self.db.row_factory=sqlite3.Row
         self.db.execute("CREATE TABLE IF NOT EXISTS deliveries (mid TEXT PRIMARY KEY,thread TEXT,created INTEGER,stage TEXT,ack TEXT)")
         self.db.execute("UPDATE deliveries SET stage='unknown' WHERE stage='sending'")
         self.db.commit()
+        from delivery import Delivery
+        self.delivery=Delivery(self,spawn=rpc_factory is RPC)
+        from tasklog import Tasks
+        from controls import Controls
+        self.controls=Controls(self)
+        from questions import Questions
+        self.questions=Questions(self)
+        self.tasks=Tasks(self,spawn=rpc_factory is RPC)
 
     def _rpc(self,op,**args):
         if self.peer is None:self.peer=self.factory()
         self.last=time.monotonic()
         try:return self.peer.rpc(op,args)
+        except BridgeFault as exc:
+            if op=='thread/items/list' and str(exc) in ('REJECTED','ITEMS_UNSUPPORTED'):raise
+            self.peer.close();self.peer=None
+            raise
         except Exception:
             self.peer.close();self.peer=None
             raise
@@ -138,6 +160,8 @@ class Desktop:
                 self.peer.close();self.peer=None;self.cache.clear();self.pages.clear()
 
     def close(self):
+        self.tasks.close()
+        self.delivery.stop()
         self.release(True)
         self.uploads.close()
         self.db.close()
@@ -146,20 +170,6 @@ class Desktop:
         # The installed desktop supplies the normal workspace tools and approval UI.
         try:self._rpc('thread/unsubscribe',threadId=guid(tid))
         except BridgeFault:self.release(True)
-    def wake_new_thread(self,tid,mid):
-        # Do not take focus if a desktop client has already consumed the item.
-        def after_queue():
-            time.sleep(2)
-            try:
-                with self.serial:
-                    self.allowed(tid)
-                    if self.db.execute('SELECT stage FROM deliveries WHERE mid=?',(mid,)).fetchone()[0]!='queued':return
-                    queued=self._rpc('thread/queue/list',threadId=guid(tid),limit=50)['data']
-                    if any(r.get('clientUserMessageId')==mid for r in queued):
-                        os.startfile('codex://threads/'+guid(tid))
-            except Exception:pass
-        threading.Thread(target=after_queue,daemon=True).start()
-
     def allowed(self,tid):
         guid(tid)
         target=next((r for r in read('threads.dat',[]) if r['id']==tid),None)
@@ -188,11 +198,13 @@ class Desktop:
                 saved=self.pages.get(page)
                 if not saved or saved[0]!=tid or saved[1]!=rev:raise BridgeFault('PAGE')
                 cursor=saved[2]
-            args={'threadId':tid,'sortDirection':'desc','limit':8,'itemsView':'full','deferImages':True}
+            args={'threadId':tid,'sortDirection':'desc','limit':8,'itemsView':'summary','deferImages':True}
             if cursor:args.update(cursor=cursor)
             result=self._rpc('thread/turns/list',**args)
             data=result.get('data') or []
             turns=[visible(row) for row in reversed(data)]
+            for source,turn in zip(reversed(data),turns):
+                self.outputs.decorate(tid,allowed.get('cwd',''),source,turn)
             def cards(msg):
                 if not msg.get('client'):return
                 info=self.uploads.describe(tid,msg['client'])
@@ -212,46 +224,65 @@ class Desktop:
                 batch=self._rpc('thread/queue/list',threadId=tid,limit=50)
                 queued=[dict(id=row['id'],client=row.get('clientUserMessageId'),
                             text=only_user_text({'content':row.get('input') or []})[:4000]) for row in batch.get('data',[])]
-                response.update(queue=queued)
+                response.update(queue=queued,queueMore=bool(batch.get('nextCursor')))
+                self.inbox.pending[tid]=[dict(id=x.get('id'),clientUserMessageId=x.get('client')) for x in queued]
+                response['activity']=self.inbox.observe(tid,data,queued)
                 for msg in queued:cards(msg)
-                for row in turns:
-                    for msg in row['messages']:
-                        if msg.get('client'):
-                            self.db.execute("UPDATE deliveries SET stage='delivered' WHERE mid=? AND thread=? AND stage!='delivered'",(msg['client'],tid))
-                self.db.commit()
+                self.tasks.record(tid,data,self.inbox.flags.get(tid,()))
+                response['delivery']=self.delivery.report(tid)
                 response['recent']=[dict(x) for x in self.db.execute("SELECT mid,created,stage FROM deliveries WHERE thread=? ORDER BY created DESC LIMIT 12",(tid,))]
                 response['pendingReview']=bool(self.db.execute("SELECT 1 FROM deliveries WHERE thread=? AND stage='unknown'",(tid,)).fetchone())
                 self.cache[cachekey]=(time.monotonic(),response)
             if stamp('threads.dat')!=rev:raise BridgeFault('DENIED')
+            self.questions.decorate(tid,data,turns)
+            if stamp('threads.dat')!=rev:raise BridgeFault('DENIED')
             return response
 
-    def enqueue(self,tid,mid,text,authorized,owner=None):
+    def enqueue(self,tid,mid,text,authorized,owner=None,attach=None,after_stop=None,question_ack=None):
         with self.serial:
             target=self.allowed(tid);guid(mid)
             if not isinstance(text,str) or not text.strip() or len(text)>16000 or '\0' in text:raise BridgeFault('INVALID')
+            if not authorized():raise BridgeFault('DENIED')
+            if attach is None:attach=bool(owner)
+            files=[]
+            if attach:
+                with self.uploads.lock:
+                    b=self.uploads.find(mid,owner,tid)
+                    if not b:raise BridgeFault('INCOMPLETE')
+                    files=self.uploads.manifest(b)
+            owner=owner or 'local'
+            rec,key=self.tasks.receipt(tid,mid,owner,text,files)
             prior=self.db.execute('SELECT * FROM deliveries WHERE mid=?',(mid,)).fetchone()
             if prior:
                 if prior['thread']!=tid:raise BridgeFault('INVALID')
-                return dict(stage=prior['stage'],mid=mid,duplicate=True)
+                if not rec:raise BridgeFault('LEGACY')
+                return dict(stage=prior['stage'],mid=mid,duplicate=True,delivery=self.delivery.report(tid,mid) if self.delivery._one(mid) else None)
             meta=self.metadata(tid)
             if target['cwd']!=meta['cwd']:raise BridgeFault('WORKSPACE')
             if not authorized() or self.allowed(tid)!=target:raise BridgeFault('DENIED')
             if self.db.execute("SELECT 1 FROM deliveries WHERE thread=? AND stage='unknown'",(tid,)).fetchone():
                 raise BridgeFault('UNCERTAIN')
-            docs,pics=self.uploads.finish(mid,tid,owner) if owner else ('',[])
+            docs,pics=self.uploads.finish(mid,tid,owner) if attach else ('',[])
             full=text+('\n\n'+docs if docs else '')
             if not authorized() or self.allowed(tid)!=target:raise BridgeFault('DENIED')
-            self.db.execute("INSERT INTO deliveries VALUES(?,?,?,'sending',NULL)",(mid,tid,int(time.time())))
-            self.db.commit()
+            self.questions.check_ordinary(tid,text,question_ack)
+            if not authorized() or self.allowed(tid)!=target:raise BridgeFault('DENIED')
+            if after_stop is not None:self.controls.confirm_stop(tid,after_stop,owner)
+            with self.db:
+                self.tasks.reserve(tid,mid,owner,text,files)
+                self.db.execute("INSERT INTO deliveries VALUES(?,?,?,'sending',NULL)",(mid,tid,int(time.time())))
+                self.delivery.register(mid,target['cwd'])
             try:
                 response=self._rpc('thread/queue/add',threadId=tid,
                                    input=[{'type':'text','text':full,'text_elements':[]},*pics],
                                    clientUserMessageId=mid)['queuedSubmission']
                 if response.get('clientUserMessageId')!=mid or not response.get('id'):raise BridgeFault('UNCERTAIN')
                 stage='queued';qid=response['id']
-            except Exception:
-                stage='unknown';qid=None
+            except Exception as exc:
+                stage='rejected' if isinstance(exc,BridgeFault) and str(exc)=='REJECTED' else 'unknown';qid=None
             self.db.execute('UPDATE deliveries SET stage=?,ack=? WHERE mid=?',(stage,qid,mid))
+            if stage=='queued':self.db.execute('UPDATE receipts SET accepted=? WHERE mid=?',(int(time.time()),mid))
+            self.delivery.accepted(mid,stage)
             self.db.commit();self.cache.clear()
-            if stage=='queued' and target.get('createdHere'):self.wake_new_thread(tid,mid)
-            return dict(stage=stage,mid=mid,duplicate=False)
+            self.inbox.sent(tid)
+            return dict(stage=stage,mid=mid,duplicate=False,delivery=self.delivery.report(tid,mid))

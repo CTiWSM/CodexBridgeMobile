@@ -3,7 +3,8 @@ import asyncio,contextlib,ipaddress,json,os,ssl,socket,threading,time,re,sys
 from pathlib import Path
 import uvicorn
 from starlette.applications import Starlette
-from starlette.responses import JSONResponse,FileResponse
+from starlette.responses import JSONResponse,FileResponse,StreamingResponse,Response
+from urllib.parse import quote
 from starlette.routing import Route
 from starlette.requests import Request
 from private_store import HOME,ROOT,read,write,PORT,sha
@@ -14,9 +15,12 @@ from library import Library,snapshot
 from mobile_files import CHUNK
 from networks import addresses,still_bound
 from pairing import Broker,valid_invite
+from reading import MessageSearch
+from watch_mobile import Signals,shared_reader
+from desktop_questions import device_allowed
 
 PUBLIC=ROOT/'web'
-ASSETS={'i18n.js','transport.js','','index.html','style.css','app.js','workspace.js','workspace.css','sw.js','manifest.webmanifest','icon192.png','icon512.png',
+ASSETS={'i18n.js','transport.js','','index.html','style.css','app.js','workspace.js','workspace.css','view.js','view.css','desk.js','desk.css','operations.js','outbox.js','upgrade.css','studio.js','composer.js','studio.css','questions.js','questions.css','sw.js','manifest.webmanifest','icon192.png','icon512.png',
         'markdown-it/markdown-it.min.js','dompurify/purify.min.js','katex/katex.min.js',
         'katex/contrib/auto-render.min.js','katex/katex.min.css'}
 SECURITY={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
@@ -36,12 +40,19 @@ class Site:
         self.fingerprints=Fingerprints(self.gate)
         self.desktop=desktop or Desktop()
         self.library=Library(self.desktop) if hasattr(self.desktop,'serial') else None
+        self.search=MessageSearch(self.desktop)
+        self.signals=Signals(self.desktop)
+        self.notifying=asyncio.Semaphore(2)
+        self.searching=asyncio.Semaphore(1)
         self.upload_capacity=asyncio.Semaphore(2)
+        self.output_slots=asyncio.Semaphore(2)
+        self.stats_view={'thumb':0,'view':0,'text':0,'page':0,'original':0}
         self.capacity=asyncio.Semaphore(4)
         self.last={}
         self.stats={'started':now(),'shell':0,'pair':0,'login':0,'read':0,'queue':0,'render':0,'logout':0}
         self.stats.update(bio_start=0,bio_enable=0,bio_login=0,bio_disable=0,bio_deny=0)
         self.stats.update(catalog=0,added=0,removed=0,created=0,upload=0,attached=0)
+        self.stats.update(search=0,locate=0,watch=0)
         self.window=0
         self.hits={}
         self.app=Starlette(routes=[Route('/{path:path}',self.handle,methods=['GET','POST','HEAD'])])
@@ -72,7 +83,11 @@ class Site:
         except BridgeFault as e:
             code=str(e)
             response=issue(code if code in ('INVALID','DENIED','TIMEOUT','DESKTOP','REJECTED','PAGE','WORKSPACE','UNCERTAIN',
-               'UPLOAD','LIMIT','FILE_TYPE','IMAGE','INCOMPLETE','CHECKSUM','SPACE','OFFSET','CONFLICT','CREATE_CHECK') else 'SERVICE',409)
+               'PROTECTED','OUTPUT_MISSING','OUTPUT_CHANGED','OUTPUT_ACCESS','OUTPUT_FORMAT','OUTPUT_LARGE','OUTPUT_PAGE',
+               'UPLOAD','LIMIT','FILE_TYPE','IMAGE','INCOMPLETE','CHECKSUM','SPACE','OFFSET','CONFLICT','CREATE_CHECK','LEGACY','PAYLOAD','FORK_CHECK','FORK_POINT','NAME_CHANGED','NAME_CHECK',
+               'QUEUE_CHANGED','LONG_QUEUE','RICH_INPUT','CONTROL_CHECK','OTHER_OWNER','TURN_ENDED','STOP_UNCONFIRMED',
+               'WRITER','GOAL','NOT_IDLE','NO_MODELS','MODEL_CHANGED','MODEL_CHECK','QUESTION_STALE','QUESTION_EXPIRED','QUESTION_CHECK',
+               'QUESTION_CHANGED','QUESTION_ROUTE','QUESTION_WINDOW','QUESTION_PENDING','QUESTION_FOCUS','QUESTION_CONFLICT') else 'SERVICE',409)
         except Exception:response=issue('SERVICE',503)
         response.headers.update(SECURITY)
         return response
@@ -110,7 +125,7 @@ class Site:
                 except (ValueError,KeyError,asyncio.TimeoutError):return issue('INVALID')
                 if not await asyncio.to_thread(self.gate.authorize,host,device,session):return issue('LOCKED',401)
                 result=await asyncio.to_thread(self.desktop.uploads.put,r.headers.get('x-message'),r.headers.get('x-file'),
-                                      sha(device),offset,r.headers.get('x-sha256'),raw)
+                                      shared_reader(host,device),offset,r.headers.get('x-sha256'),raw)
                 return JSONResponse(result)
         try:
             n=int(r.headers['content-length'])
@@ -158,18 +173,130 @@ class Site:
             except Denied:
                 self.metric('bio_deny',local)
                 return issue('BIOMETRIC',403)
+        if path=='api/notices/poll' and not data:
+            if self.notifying.locked():return issue('BUSY',429)
+            async with self.notifying:
+                token=r.headers.get('x-notice','')
+                previous=r.headers.get('x-known','')
+                tracker=getattr(self.desktop,'questions',None)
+                try:
+                    baseline=getattr(tracker,'generation',0)
+                    for n in range(4):
+                        if n:
+                            for _ in range(12):
+                                await asyncio.sleep(1)
+                                if (HOME/'stop').exists() or await r.is_disconnected():return issue('SERVICE',503)
+                                if baseline!=getattr(tracker,'generation',0):break
+                        baseline=getattr(tracker,'generation',0)
+                        update=await asyncio.to_thread(self.signals.poll,host,device,token)
+                        key=sha(json.dumps(update,sort_keys=True))[:24]
+                        if key!=previous or (HOME/'stop').exists():break
+                    self.stats['watch']+=1
+                    return JSONResponse({**update,'key':key})
+                except BridgeFault:return issue('LOCKED',401)
         def allowed(interactive=False):return self.gate.authorize(host,device,session,interactive)
-        if not await asyncio.to_thread(allowed,path in ('api/send','api/catalog','api/selection','api/create','api/upload/begin') or data.get('touch') is True):return issue('LOCKED',401)
+        if not await asyncio.to_thread(allowed,path in ('api/send','api/catalog','api/selection','api/create','api/upload/begin','api/rename','api/fork','api/options/set','api/control/change','api/queue/change','api/questions/answer') or data.get('touch') is True):return issue('LOCKED',401)
         if path=='api/logout':
             self.gate.logout(session);self.metric('logout',local)
             return JSONResponse({'ok':True})
         if path=='api/list':
-            return JSONResponse({**snapshot(),'route':self.routes[local]['kind'],'label':self.routes[local].get('label','LAN')})
+            inbox=getattr(self.desktop,'inbox',None)
+            reader=shared_reader(host,device)
+            result=await asyncio.to_thread(inbox.view,reader) if inbox else snapshot()
+            if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.5.0',
+                'deviceLabel':reader[-8:] if reader.startswith('phone-') else None,
+                'directReply':device_allowed(reader),'label':self.routes[local].get('label','LAN')})
+        if path=='api/notices/setup' and set(data)=={'on'}:
+            return JSONResponse(self.signals.subscribe(host,device,data['on']))
+        if path=='api/search' and set(data)<={'id','term','next'}:
+            if self.searching.locked():return issue('BUSY',429)
+            async with self.searching:
+                result=await asyncio.to_thread(self.search.search,data.get('term'),data.get('id'),data.get('next'),shared_reader(host,device),allowed)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                self.metric('search',local)
+                return JSONResponse(result)
+        if path=='api/locate' and set(data)<={'id','turn','hit'}:
+            if self.searching.locked():return issue('BUSY',429)
+            async with self.searching:
+                result=await asyncio.to_thread(self.search.locate,data.get('id'),data.get('hit'),data.get('turn'),shared_reader(host,device),allowed)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                self.metric('locate',local)
+                return JSONResponse(result)
+        if path=='api/read-receipt' and set(data)=={'id','replyKey'}:
+            ok=await asyncio.to_thread(self.desktop.inbox.seen,shared_reader(host,device),data['id'],data['replyKey'])
+            return JSONResponse({'ok':ok})
+        if path=='api/output' and set(data)<={'id','key','mode','page'}:
+            tid=data.get('id');key=data.get('key');mode=data.get('mode');page=data.get('page',0)
+            if not isinstance(mode,str) or mode not in self.stats_view or type(page)!=int or page<0:return issue('INVALID')
+            store=self.desktop.outputs
+            async with self.output_slots:
+                rec=await asyncio.to_thread(store.resolve,tid,key)
+                if mode!='original':
+                    binary,mime,extra=await asyncio.to_thread(store.preview,tid,key,mode,page)
+                    if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                    self.desktop.allowed(tid)
+                    self.stats_view[mode]+=1
+                    self.stats['previews']=sum(self.stats_view[k] for k in ('thumb','view','page','text'))
+                    return Response(binary,media_type=mime,headers=extra)
+                if not await asyncio.to_thread(allowed,True):return issue('LOCKED',401)
+                stream,size=await asyncio.to_thread(store.stream,rec)
+            # No arbitrary path, bearer URL, range requests or implicit file execution.
+            async def send_output():
+                checked=0
+                try:
+                    while True:
+                        if time.monotonic()-checked>=1:
+                            if not await asyncio.to_thread(allowed):return
+                            await asyncio.to_thread(self.desktop.allowed,tid)
+                            checked=time.monotonic()
+                        buf=await asyncio.to_thread(stream.read,256*1024)
+                        if not buf:break
+                        yield buf
+                    self.stats_view['original']+=1
+                    self.stats['outputTransfers']=self.stats_view['original']
+                finally:stream.close()
+            name=quote(rec['name'],safe='')
+            return StreamingResponse(send_output(),media_type='application/octet-stream',headers={
+                'Content-Length':str(size),'X-Output-Name':name,'Content-Disposition':"attachment; filename*=UTF-8''"+name})
+        if path=='api/desktop/open' and set(data)=={'id'}:
+            if not await asyncio.to_thread(allowed,True):return issue('LOCKED',401)
+            return JSONResponse(await asyncio.to_thread(self.desktop.delivery.launch,data['id'],allowed))
+        if path=='api/delivery' and set(data)=={'id','mid','action'}:
+            if not await asyncio.to_thread(allowed,True):return issue('LOCKED',401)
+            result=await asyncio.to_thread(self.desktop.delivery.action,data['id'],data['mid'],data['action'],allowed)
+            if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+            return JSONResponse({'delivery':result})
         if path=='api/seen':
             self.metric('render',local)
             return JSONResponse({'ok':True})
         if self.capacity.locked():return issue('BUSY',429)
         async with self.capacity:
+            if path=='api/questions' and {'id','turn'}<=set(data)<={'id','turn','history'}:
+                result=await asyncio.to_thread(self.desktop.questions.inspect,data['id'],data['turn'],allowed,
+                                  data.get('history') is True,shared_reader(host,device))
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                return JSONResponse(result)
+            if path=='api/questions/answer':
+                result=await asyncio.to_thread(self.desktop.questions.submit,data,shared_reader(host,device),allowed)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                return JSONResponse(result)
+            if path in ('api/queue','api/queue/change','api/options','api/options/set','api/control','api/control/change'):
+                result=await asyncio.to_thread(self.desktop.controls.dispatch,path,data,shared_reader(host,device),allowed)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                return JSONResponse(result)
+            if path=='api/tasks' and set(data)=={'id'}:
+                result=await asyncio.to_thread(self.desktop.tasks.history,data['id'],allowed)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                return JSONResponse(result)
+            if path=='api/message-status' and set(data)=={'id','mid','text','files'}:
+                return JSONResponse(await asyncio.to_thread(self.desktop.tasks.lookup,data['id'],data['mid'],shared_reader(host,device),data['text'],data['files'],allowed))
+            if path=='api/rename' and set(data)=={'id','title','expected'}:
+                return JSONResponse(await asyncio.to_thread(self.library.rename,data['id'],data['title'],data['expected'],allowed))
+            if path=='api/fork-point' and set(data)=={'id'}:
+                return JSONResponse(await asyncio.to_thread(self.library.latest_point,data['id'],allowed))
+            if path=='api/fork' and set(data)=={'id','turn','title','requestId'}:
+                return JSONResponse(await asyncio.to_thread(self.library.fork,data['id'],data['turn'],data['title'],data['requestId'],allowed))
             if path=='api/catalog' and set(data)<={'refresh'}:
                 result=await asyncio.to_thread(self.library.catalog,data.get('refresh') is True)
                 if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
@@ -183,21 +310,25 @@ class Site:
                 result=await asyncio.to_thread(self.library.create,data['project'],data['title'],data['mid'],data['version'],allowed)
                 self.metric('created',local)
                 return JSONResponse(result)
+            if path=='api/upload/begin' and set(data)=={'id','mid','files','text'}:
+                result=await asyncio.to_thread(self.desktop.tasks.begin,data['id'],data['mid'],shared_reader(host,device),data['text'],data['files'],allowed)
+                self.metric('upload',local)
+                return JSONResponse(result)
             if path=='api/upload/begin' and set(data)=={'id','mid','files'}:
-                result=await asyncio.to_thread(self.desktop.uploads.begin,data['id'],data['mid'],sha(device),data['files'])
+                result=await asyncio.to_thread(self.desktop.uploads.begin,data['id'],data['mid'],shared_reader(host,device),data['files'])
                 self.metric('upload',local)
                 return JSONResponse(result)
             if path=='api/upload/cancel' and set(data)=={'mid'}:
-                return JSONResponse(await asyncio.to_thread(self.desktop.uploads.cancel,data['mid'],sha(device)))
+                return JSONResponse(await asyncio.to_thread(self.desktop.uploads.cancel,data['mid'],shared_reader(host,device)))
             if path=='api/messages' and set(data)<={'id','page','touch'}:
                 if data.get('page') and (not isinstance(data['page'],str) or len(data['page'])>32):return issue('INVALID')
                 result=await asyncio.to_thread(self.desktop.fetch,data.get('id'),data.get('page'))
                 if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
                 self.metric('read',local)
                 return JSONResponse(result)
-            if path=='api/send' and set(data) in ({'id','mid','text'},{'id','mid','text','attachments'}):
+            if path=='api/send' and {'id','mid','text'}<=set(data)<={'id','mid','text','attachments','afterStop','questionAck'}:
                 attach=data.get('attachments') is True
-                result=await asyncio.to_thread(self.desktop.enqueue,data['id'],data['mid'],data['text'],allowed,sha(device) if attach else None)
+                result=await asyncio.to_thread(self.desktop.enqueue,data['id'],data['mid'],data['text'],allowed,shared_reader(host,device),attach,data.get('afterStop'),data.get('questionAck'))
                 if attach:self.metric('attached',local)
                 self.metric('queue',local)
                 return JSONResponse(result)

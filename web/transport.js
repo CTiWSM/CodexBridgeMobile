@@ -29,7 +29,13 @@ const nativeChannel=(()=>{
    ready.then(()=>{
     if(signal?.aborted)return;
     pending.set(id,{parts:[],finish:r=>{
-     cleanup();resolve({status:r.code,ok:r.code===200,json:async()=>r.data});
+     cleanup();
+     if(method==='output'&&r.code===200&&r.data?.binary){
+      const bytes=Uint8Array.from(atob(r.data.binary),c=>c.charCodeAt(0));
+      const type=r.data.mime||'application/octet-stream';
+      resolve(new Response(bytes,{status:200,headers:{'Content-Type':type,
+        'X-Page-Count':String(r.data.pages||1),'X-Pixels':String(r.data.pixels||'')}}));
+     }else resolve({status:r.code,ok:r.code===200,json:async()=>r.data});
     }});
     try{port.postMessage(JSON.stringify({id,method,session,body,chunk}))}catch{abort()}
    });

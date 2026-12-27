@@ -12,9 +12,16 @@ Use this project on a private network with devices you control. The shared conve
 - QR codes are short-lived enrollment capabilities. Keep them confidential. Windows approval is on by default. For Android compare the fingerprint with the Windows panel before entering the password. The APK trusts the pinned leaf for its own transport. The browser workflow changes the device trust store when you install its optional public CA.
 - Windows user-specific data protection wraps local records. The password verifier uses scrypt. The workstation key file is encrypted. CA signing keys are generated in memory. These measures do not protect a compromised Windows account or an unlocked phone.
 - Biometric login uses an Android Keystore key and a one-use request tied to the selected endpoint. Re-enroll with the password after a biometric key is invalidated. Fingerprint templates are handled by Android. Do not enroll biometrics belonging to untrusted people on the device.
-- Pairing records expire after 90 days. Login sessions have a 15-minute idle and two-hour absolute timeout. The client locks on return after a minute in the background. An unsent draft can be retained temporarily in memory during file selection.
+- Pairing records expire after 90 days. Login sessions have a 15-minute idle and two-hour absolute timeout. The client locks on return after a minute in the background. Drafts and outbox copies can persist on the device after locking. Android uses the Keystore. Browser data is scoped to the site. Review and clear these on a shared device.
 - Files are staged in chunks, integrity checked and assigned random disk names. Complete files stay in the Windows user's local application data directory until manually removed. They are ordinary files accessible to that account. Document paths and selected content may be processed by Codex and retained in conversation history. Do not submit private information without authorization.
 - No cloud relay is operated by this project. Codex and optional Tailscale make their own external connections. No telemetry endpoint is required by the bridge.
+
+## Direct replies, files and permissions
+
+- Queue management includes pending messages created on the PC. Only pair people you trust to operate those conversations.
+- Completed assistant replies can expose local files by reference. Some image previews load when visible. File checks limit access but cannot identify all sensitive information. Remove sensitive chats from shared use and revoke untrusted devices.
+- Direct Windows form replies require a separate, local opt-in for one paired Android device. The Windows helper is limited to the matching foreground ChatGPT question and is checked again before sending. A confirmed answer can steer work and authorize the agent to act within its existing permissions. Review the full prompt before confirming. Use the Windows panel to disable the feature.
+- Notifications reveal timing and task status. Desktop settings and form layouts can change after Codex updates. Test a separate conversation before relying on the feature remotely.
 
 ## Deployment limits
 

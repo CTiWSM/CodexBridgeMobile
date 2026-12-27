@@ -24,6 +24,26 @@ public final class MainActivity extends Activity {
     MainScanner scanner;
     MainTransport transport;
     String language;
+    MainOutputs outputs;
+    MainLocal local;
+    MainBack navigation;
+    String pendingJump="";
+    boolean autoOnce;
+    SharedPreferences prefs(){return getSharedPreferences("community-state",MODE_PRIVATE);}
+    void handleNotice(Intent intent){
+        if(!MainAlerts.OPEN.equals(intent.getAction()))return;
+        String id=intent.getStringExtra("thread");
+        if(id!=null&&id.matches("[0-9a-f-]{36}"))pendingJump=id;
+        if(phase==0)autoOnce=true;
+        if(local!=null)local.jump();
+    }
+    @Override public void onNewIntent(Intent intent){
+        super.onNewIntent(intent);handleNotice(intent);
+        if("local.mobile.INBOX".equals(intent.getAction())){
+            if(web!=null)web.evaluateJavascript("window.bridgeIncoming && window.bridgeIncoming()",null);
+            else if(phase==0){home();autoOnce=prefs().getBoolean("auto",true);}
+        }
+    }
     String t(String en,String zh){return "zh".equals(language)||"auto".equals(language)&&"zh".equals(Locale.getDefault().getLanguage())?zh:en;}
     final Handler main=new Handler(Looper.getMainLooper());
     final ExecutorService pool=Executors.newFixedThreadPool(4);
@@ -68,7 +88,9 @@ public final class MainActivity extends Activity {
             view.setPadding(i.left,i.top,i.right,i.bottom);return WindowInsets.CONSUMED;
         });
         setContentView(frame);
-        home();
+        navigation=new MainBack(this);
+        autoOnce=prefs().getBoolean("auto",true);
+        handleNotice(getIntent());home();
     }
     @Override protected void onResume(){
         super.onResume();live=true;
@@ -89,6 +111,7 @@ public final class MainActivity extends Activity {
         stoppedAt=0;
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
+        if(request==MainOutputs.SAVE){if(outputs!=null)outputs.receive(result,data);return;}
         if(request==MainPicker.PICK){if(picker!=null)picker.receive(result,data);return;}
         super.onActivityResult(request,result,data);
     }
@@ -102,14 +125,13 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override protected void onPause(){live=false;main.removeCallbacks(tick);if(web!=null)web.onPause();super.onPause();}
-    @Override protected void onDestroy(){live=false;epoch++;main.removeCallbacksAndMessages(null);pool.shutdownNow();clearWeb();super.onDestroy();}
+    @Override protected void onDestroy(){navigation.enable(false);live=false;epoch++;main.removeCallbacksAndMessages(null);pool.shutdownNow();clearWeb();super.onDestroy();}
     @Override public void onBackPressed(){if(phase==1)leave();else if(phase==2)home();else super.onBackPressed();}
-    void leave(){
-        new AlertDialog.Builder(this).setTitle(t("Return to connections?","返回线路选择？"))
-          .setMessage(t("This clears unsent drafts. Submitted tasks keep running.","未发送的草稿会清空。已提交的任务会继续运行。"))
-          .setNegativeButton(t("Stay","留在对话"),null).setPositiveButton(t("Return","返回线路"),(d,w)->home()).show();
-    }
+    void leave(){navigation.back();}
     void clearWeb(){
+        navigation.invalidate();
+        if(local!=null){local.close();local=null;}
+        if(outputs!=null){outputs.close();outputs=null;}
         if(transport!=null){transport.close();transport=null;}
         if(picker!=null){picker.finish(null);picker=null;}
         if(biometric!=null){biometric.close();biometric=null;}
@@ -133,10 +155,12 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int id,String[] p,int[] grants){
         super.onRequestPermissionsResult(id,p,grants);
+        if(id==133){if(local!=null)local.permissionResult(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED);return;}
         if(id==13&&grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED)scan();
         else if(id==13)show(t("Camera access is needed to scan your PC code.","需要相机权限才能扫描电脑配对码。"));
     }
     void home(){
+        navigation.enable(false);
         if(scanner!=null){scanner.close();scanner=null;}
         clearWeb();final int cycle=++epoch;phase=0;main.removeCallbacks(tick);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
@@ -163,6 +187,8 @@ public final class MainActivity extends Activity {
            station.pending()?t("Select a route to finish pairing with your password.","选一条线路，输入连接密码完成配对。"):
            t("Certificate pin verified on every connection.","每次连接均核对证书指纹。"),14,0xffc3e9df,false),9);
         add(content,card,22);
+        int waiting=MainBox.pending(this);
+        if(waiting>0)add(content,text(t("Waiting to share: "+waiting,"有 "+waiting+" 份分享待处理"),14,GREEN,true),10);
         if(station==null){
             add(content,text(t("First connection","首次连接"),19,INK,true),25);
             add(content,text(t("Scan only a code shown on your own PC. Pairing uses the private network you selected on Windows.","只扫描自己电脑上显示的二维码，连接使用你在 Windows 选择的网络。"),15,SUB,false),10);
@@ -172,6 +198,7 @@ public final class MainActivity extends Activity {
             TextView refresh=text(t("Refresh","刷新"),14,GREEN,true);refresh.setGravity(Gravity.CENTER);
             refresh.setOnClickListener(v->home());section.addView(refresh,lp(dp(76),dp(44)));add(content,section,16);
             final Station config=station;
+            final boolean[] choices=new boolean[config.hosts.length];
             final int[] pending={config.hosts.length},available={0};
             for(int i=0;i<config.hosts.length;i++){
                 final int index=i;LinearLayout row=line(true);row.setPadding(dp(14),dp(16),dp(12),dp(16));
@@ -194,12 +221,18 @@ public final class MainActivity extends Activity {
                     final boolean ok=good;final String display=result;
                     runOnUiThread(()->{
                         if(cycle!=epoch||isDestroyed())return;
-                        if(ok)available[0]++;
+                        choices[index]=ok;if(ok)available[0]++;
                         status.setText(display);status.setTextColor(ok?GREEN:SUB);
                         if(ok)row.setBackground(box(Color.WHITE,19,0xff95cdbc));
                         row.setOnClickListener(v->{if(ok)open(index);else if(config.vpn[index])vpn();else home();});
                         if(--pending[0]==0){
                             summary.setText(available[0]+t(" of "+config.hosts.length+" online"," / "+config.hosts.length+" 条线路可用"));
+                            if(live&&autoOnce&&available[0]>0&&!config.pending()){
+                                autoOnce=false;int last=prefs().getInt("last",-1);
+                                if(last>=0&&last<choices.length&&choices[last]&&!config.vpn[last]){open(last);return;}
+                                for(boolean vpnRoute:new boolean[]{false,true})for(int n=0;n<choices.length;n++)
+                                    if(choices[n]&&config.vpn[n]==vpnRoute){open(n);return;}
+                            }
                             if(live)main.postDelayed(tick,20000);
                         }
                     });
@@ -213,11 +246,12 @@ public final class MainActivity extends Activity {
             forget.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(t("Remove local connection settings?","移除此手机的连接设置？"))
                 .setMessage(t("Use Revoke on the PC to invalidate device access.","如需撤销设备权限，请在电脑端点撤销。"))
                 .setNegativeButton(t("Cancel","取消"),null).setPositiveButton(t("Forget","忘记"),(d,w)->{
+                    stopService(new Intent(this,MainAlerts.class));prefs().edit().clear().apply();pendingJump="";
                     getSharedPreferences(Station.PREF,0).edit().remove("routes").apply();station=null;home();
                 }).show());
             add(content,forget,6);
         }
-        add(content,text(t("Private connection   ·   Windows & Android   ·   1.4.0","私有连接    ·    Windows 与 Android    ·    1.4.0"),12,SUB,false),15);
+        add(content,text(t("Private connection   ·   Windows & Android   ·   1.5.0","私有连接    ·    Windows 与 Android    ·    1.5.0"),12,SUB,false),15);
         body(sc);
     }
     void vpn(){
@@ -244,6 +278,7 @@ public final class MainActivity extends Activity {
         }
     }
     void open(int index){
+        autoOnce=false;navigation.enable(true);prefs().edit().putInt("last",index).apply();
         currentRoute=index;epoch++;phase=1;main.removeCallbacks(tick);
         String host=station.hosts[index];
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -261,18 +296,22 @@ public final class MainActivity extends Activity {
             options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             options.setCacheMode(WebSettings.LOAD_NO_CACHE);options.setGeolocationEnabled(false);
             options.setJavaScriptCanOpenWindowsAutomatically(false);
-            options.setUserAgentString(options.getUserAgentString()+" BridgeMobileNative/1.4 CBMLang/" +language);
+            options.setUserAgentString(options.getUserAgentString()+" BridgeMobileNative/1.5.0 CBMLang/" +language);
             picker=new MainPicker(this,view,host);view.setWebChromeClient(picker);
             options.setDomStorageEnabled(true);options.setJavaScriptEnabled(true);
             options.setSaveFormData(false);
             view.setWebViewClient(new WebViewClient(){
                 @Override public void onPageStarted(WebView v,String url,Bitmap icon){
                     if(v==web&&biometric!=null){biometric.close();biometric=null;}
+                    if(v==web&&local!=null){local.close();local=null;}
+                    if(v==web&&outputs!=null){outputs.close();outputs=null;}
                     if(v==web&&transport!=null){transport.close();transport=null;}
                 }
                 @Override public void onPageFinished(WebView v,String url){
                     if(v==web&&biometric==null&&internal(Uri.parse(url),host)){
                         biometric=new MainBiometric(MainActivity.this,v,host,station.names[index]);
+                        outputs=new MainOutputs(MainActivity.this,v,host);outputs.connect();
+                        local=new MainLocal(MainActivity.this,v,host);local.connect();
                         biometric.connect();transport=new MainTransport(MainActivity.this,v,station,host);transport.connect();
                     }
                 }

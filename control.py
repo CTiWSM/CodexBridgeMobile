@@ -98,7 +98,7 @@ def window():
     import concurrent.futures as cf
     import qrcode
     root=tk.Tk()
-    root.title('Codex Bridge Mobile   ·   1.4.0')
+    root.title('Codex Bridge Mobile   ·   1.5.0')
     root.geometry('845x'+str(min(710,root.winfo_screenheight()-85)));root.minsize(735,570)
     pool=cf.ThreadPoolExecutor(max_workers=2)
     color='#096b59'
@@ -263,6 +263,39 @@ def window():
         startup(auto.get());conf['auto']=auto.get();write('config.dat',conf)
     ttk.Checkbutton(privacy,text=t('Start service when I sign in to Windows','登录 Windows 时自动启动服务'),variable=auto,command=boot).pack(anchor='w',pady=10)
     note(privacy,t('Paired users who log in may list unarchived conversations, add them to the shared list, start conversations and submit tasks with your Codex permissions.','已配对且通过登录的用户能检索未归档的对话，自助纳入、新建对话并以现有 Codex 权限提交任务。'))
+    def question_devices():
+        from desktop_questions import POLICY,TRIAL,device_allowed
+        from private_store import sha
+        def active_devices():
+            epoch=read('login.dat',{}).get('epoch')
+            return sorted({'phone-'+sha(d['androidId']) for d in read('devices.dat',{}).values()
+                if d.get('androidId') and d.get('epoch')==epoch and d.get('expires',0)>time.time()})
+        devices=active_devices()
+        pop=tk.Toplevel(root);pop.title(t('Direct replies','原弹窗直答'));pop.transient(root)
+        pop.geometry('510x320')
+        note(pop,t('Select a paired phone by the Device ID in its settings. Only one device may answer at a time. Confirmed replies use the foreground ChatGPT question form for selected chats.','在手机设置中查看设备编号。仅授权一台手机，可在已纳入的对话里确认回答 Windows 前台的 ChatGPT 问题。'))
+        labels=[x[-8:] for x in devices]
+        choice=ttk.Combobox(pop,state='readonly',values=labels)
+        choice.pack(fill='x',padx=12,pady=8)
+        current=next((k for k,x in enumerate(devices) if device_allowed(x)),None)
+        if current is not None:choice.current(current)
+        note(pop,t('Active phone: ','当前授权设备：')+(labels[current] if current is not None else t('None','无')))
+        def enable():
+            k=choice.current()
+            if k<0 or labels.count(labels[k])!=1:return
+            rev=stamp('revoked.dat');login=stamp('login.dat')
+            if not ask(t('Allow this phone to answer matching foreground questions?','允许这台手机回答匹配的前台问题吗？')+'\n'+labels[k]):return
+            if rev!=stamp('revoked.dat') or login!=stamp('login.dat') or devices[k] not in active_devices():
+                err(t('Pairing changed. Reopen the list.','配对已变化，请重新打开列表。'));return
+            write(POLICY,dict(scope='selected',owner=devices[k],revoked=rev,login=login))
+            write(TRIAL,{})
+            pop.destroy()
+        def disable():
+            write(POLICY,{});write(TRIAL,{});pop.destroy()
+        group=row(pop)
+        btn(group,t('Enable','启用'),enable,True)
+        btn(group,t('Disable for all','关闭全部直答'),disable)
+    btn(row(privacy),t('Manage direct replies','管理原弹窗直答'),question_devices)
     def forget():
         if ask(t('Revoke every pairing and active session?','撤销所有配对和登录状态？')):revoke()
     btn(row(privacy),t('Revoke all devices','撤销全部设备'),forget)

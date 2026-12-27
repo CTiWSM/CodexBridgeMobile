@@ -4,7 +4,7 @@ End users can download the installer and APK from [Releases](https://github.com/
 
 ## Windows
 
-Use Python 3.12 with Tk support. Unpack the official WiX 3.14.1 binaries in a separate directory. The 1.4.0 tool archive was verified against SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`.
+Use Python 3.12 with Tk and the Windows .NET Framework 4.x C# compiler with UI Automation assemblies. The packager builds QuestionWindow.cs and includes the resulting helper in the MSI. Unpack the official WiX 3.14.1 binaries in a separate directory. The original tool archive was verified against SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`.
 
 ```powershell
 py -3.12 -m venv ..\cbm-env
@@ -47,6 +47,10 @@ The script supplies synthetic responses to both the ordinary web UI and a simula
 4. Inspect the complete Git tree and history, APK contents, frozen Python archive, extracted MSI payload, web assets and documentation for local paths, credentials, network names and personal information. Compare the Android signer with the prior public release.
 5. Publish only the intended packages, source archive and hashes. Keep release keys, raw test data and toolchains off GitHub.
 
-## v1.4.0 verification scope
+## 1.5.0 verification scope
 
-The Windows unit and integration tests, simulated browser/native UI flows, signature verification, a synthetic QR decode, MSI payload extraction and service startup with an unmatched profile were exercised during packaging. The public edition still needs an independent end-to-end test on a fresh Windows installation and a physical Android device. The new APK has a distinct identity from device-specific builds.
+| English model picker | 中文模型设置 |
+|---|---|
+| <img src="images/en-model.png" alt="Synthetic model settings" width="305"> | <img src="images/zh-model.png" alt="合成数据的模型设置" width="305"> |
+
+Windows regression tests, synthetic chat and native-channel simulations, signing identity comparison, MSI extraction and isolated service startup cover the release builds. The question helper depends on the foreground UI of the installed desktop client. A fresh-machine installation and end-to-end physical Android test of the public distribution remain separate checks. To run the question simulations with Playwright available, run `node tests/questions_ui.cjs` from the repository root.

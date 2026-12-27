@@ -65,8 +65,8 @@ class Workspace(unittest.IsolatedAsyncioTestCase):
         for p in reversed(self.patches):p.stop()
         self.tmp.cleanup()
 
-    async def post(self,route,status=200,client=None,**data):
-        res=await (client or self.a).post('/api/'+route,json=data)
+    async def post(self,endpoint,status=200,client=None,**data):
+        res=await (client or self.a).post('/api/'+endpoint,json=data)
         self.assertEqual(res.status_code,status,res.text[:120])
         return res.json()
     async def block(self,f,body,start=0,code=200,client=None,checksum=None):

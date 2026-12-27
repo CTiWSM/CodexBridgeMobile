@@ -94,3 +94,19 @@ h2{font-size:19px}#search{font-size:14px}
 #confirm p{margin-bottom:18px}
 .buttons{gap:10px}
 @media(max-height:570px){#gate{padding:14px;gap:8px}.card{padding:13px}.symbol{display:none}.privacy{font-size:11px}#list{max-height:32vh}}
+
+#receipt{display:flex;align-items:center;gap:6px;margin:3px 0 8px;padding:9px 11px;border-radius:12px;background:var(--tag);color:var(--accent);font-size:12.5px}
+#receipt[hidden],#receipt button[hidden]{display:none}
+#receipt.warn{background:var(--amber);color:var(--warn)}
+#receipt .receiptInfo{flex:1;min-width:0}
+#receipt strong,#receipt small{display:block;line-height:1.45}
+#receipt small{font-size:11.5px;overflow-wrap:anywhere;margin-top:2px}
+#receipt button{min-height:36px;white-space:nowrap;border:1px solid currentColor;padding:0 10px;font-size:12px}
+#receipt.compact{background:none;padding:2px 9px;margin:0}
+#receipt.compact strong{font-weight:500}
+#receipt.compact small:empty{display:none}
+#receipt.warn{flex-wrap:wrap;justify-content:flex-end;gap:5px}
+#receipt.warn .receiptInfo{flex:1 0 100%}
+#receipt.warn button{min-width:72px;min-height:33px}
+#receipt.warn strong{font-size:13px}
+#receipt.warn small{font-size:12px}

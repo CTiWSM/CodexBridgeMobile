@@ -1,6 +1,6 @@
 # Install and recover / 安装与恢复
 
-[English](#windows-and-android) · [简体中文](#中文指南) · [Release files](https://github.com/CTiWSM/CodexBridgeMobile/releases/tag/v1.4.0)
+[English](#windows-and-android) · [简体中文](#中文指南) · [Release files](https://github.com/CTiWSM/CodexBridgeMobile/releases/tag/v1.5.0)
 
 ## Windows and Android
 
@@ -9,11 +9,11 @@
 Download the Windows MSI, Android APK and SHA256SUMS.txt from the same release. From the download directory run the following in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.4.0-windows-x64.msi
-Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.4.0-android.apk
+Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.5.0-windows-x64.msi
+Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.5.0-android.apk
 ```
 
-Compare the full values. A checksum checks downloaded bytes. The Windows installer does not have an Authenticode signature. If you cannot verify its source, stop. If you have Android SDK tools, use `apksigner verify --print-certs` to verify the APK. The v1.4.0 release signer certificate SHA-256 is `f18b936baa7124b488380d5b4260de89163f54a56da42463155ad7430dfc7924`.
+Compare the full values. A checksum checks downloaded bytes. The Windows installer does not have an Authenticode signature. If you cannot verify its source, stop. If you have Android SDK tools, use `apksigner verify --print-certs` to verify the APK. The v1.5.0 release signer certificate SHA-256 is `f18b936baa7124b488380d5b4260de89163f54a56da42463155ad7430dfc7924`.
 
 ### Configure the PC
 
@@ -58,3 +58,19 @@ Install [Tailscale](https://tailscale.com/download) on both devices and join the
 6. 使用浏览器时单独导出公共 CA，经可信渠道传到自己控制的设备。核对并信任该证书后，扫描对应地址的浏览器二维码。不要忽略证书警告。不同来源分别配对，Android App 无需导入系统 CA。
 7. 更换地址或证书到期后，重新选择网络、保存、更新防火墙并重新扫码。电脑端证书有效期为 365 天。更新配置后请替换浏览器使用的旧 CA。
 8. 遇到投递状态不明，先在 Windows 原对话确认是否已收到，再使用「核对投递」。更新程序前先停服务并关闭面板。卸载前先撤销配对、关闭自启动、移除防火墙规则、停止服务，再卸载程序。附件和数据默认保留在 `%LOCALAPPDATA%\CodexBridgeMobileCommunity`。
+
+## Direct replies
+
+This feature is off by default. Unlock the paired Android app, open Settings and find the Device ID. On Windows choose **Security → Manage direct replies**, match the eight characters, select the phone and confirm. Only one Android pairing can use the Windows form adapter. Disable it from the same panel. Revoking access or resetting the password invalidates this authorization.
+
+Keep Windows unlocked with ChatGPT showing the correct conversation and original question in the foreground. Open the question card and review your answer before submitting. The adapter checks the document, exact prompt and ordered choices, including basic inline code or emphasis. It supports one visible question at a time and a single line of custom text up to 1,000 characters. If the window or controls do not match, answer on the computer. System approvals, command approval dialogs and password fields remain separate. After an uncertain result, refresh and check the answer before doing anything else. A regular chat reply will queue separately.
+
+Android task notifications are optional. Enable them in Settings and approve Android's prompt. A foreground service checks status while enabled and can be stopped from its notification. Titles and answers are omitted. Drafts and the outbox are on-device. Keep copies of important work before clearing app data.
+
+### 直答设置
+
+默认关闭。解锁 Android 应用，在设置页查看设备编号。Windows 面板选择「安全 → 管理原弹窗直答」，核对末尾八位并确认。一次只授权一台手机，可在同一位置关闭。撤销访问或重设密码会使授权失效。
+
+保持 Windows 解锁，ChatGPT 前台显示对应对话和原问题。在手机问答卡片里逐次确认。桌面辅助组件仅支持可唯一匹配的单道题、选项及最长 1,000 字的单行自定义文字。控件或题目有变化时请在电脑上回答。系统授权、命令审批和密码框不在处理范围内。结果待核实时先刷新，普通聊天文字会另行排队。
+
+任务通知需要在手机设置里主动开启并允许系统通知，可从常驻提醒停止。通知不包含对话标题、题目和答案。草稿及发件箱保存在本机，清除应用数据前请备份重要内容。

@@ -17,7 +17,7 @@ def normalized(items):
     expect(isinstance(items,list) and 1<=len(items)<=10,'LIMIT')
     files=[]
     for item in items:
-        expect(isinstance(item,dict) and set(item)=={'name','size','id'})
+        expect(isinstance(item,dict) and set(item) in ({'name','size','id'},{'name','size','id','type','sha256'}))
         name=item['name'];n=item['size']
         expect(isinstance(name,str) and 1<=len(name)<=240 and name.strip(' .') and not re.search(r'[/\\:*?"<>|\x00-\x1f]',name)
                and not any(unicodedata.category(c) in ('Cc','Cs','Cf') for c in name),'FILE_TYPE')
@@ -26,7 +26,10 @@ def normalized(items):
         expect(suffix not in BLOCKED,'FILE_TYPE')
         if not re.fullmatch('[a-z0-9]{1,12}',suffix):suffix='bin'
         fid=guid(item['id'])
-        files.append({'id':fid,'name':name,'size':n,'ext':suffix,'disk':fid+'.'+suffix})
+        if 'type' in item:
+            expect(isinstance(item['type'],str) and re.fullmatch(r'[\x20-\x7e]{0,200}',item['type']),'FILE_TYPE')
+            expect(isinstance(item['sha256'],str) and re.fullmatch('[0-9a-f]{64}',item['sha256']),'CHECKSUM')
+        files.append({**item,'id':fid,'name':name,'size':n,'ext':suffix,'disk':fid+'.'+suffix})
     expect(len(set(f['id'] for f in files))==len(files),'INVALID')
     expect(sum(f['size'] for f in files)<=TOTAL,'LIMIT')
     return files
@@ -91,24 +94,38 @@ class Uploads:
         try:path.rmdir()
         except OSError:pass
         with self.connect() as db:db.execute('DELETE FROM batches WHERE mid=?',(b['mid'],))
+    @staticmethod
+    def manifest(b):
+        return [{k:f[k] for k in ('id','name','size','type','sha256') if k in f} for f in b['files']]
+    def offset(self,b,f):
+        if b['state']!='uploading':return f['size']
+        part=self.partial(b,f)
+        final=safe_child(self.folder(b),f['disk'])
+        # A crash may occur between fsync and journal commit or during the rename set.
+        if not part.exists() and final.is_file():os.replace(final,part)
+        committed=sum(n for n,_ in f.get('chunks',[]))
+        size=part.stat().st_size if part.exists() else 0
+        expect(committed<=size,'INCOMPLETE')
+        if size>committed:
+            with part.open('r+b') as stream:stream.truncate(committed)
+        return committed
     def begin(self,tid,mid,owner,items):
         self.desktop.allowed(tid);guid(mid)
         items=normalized(items)
         with self.lock:
-            for old, in self.connect().execute("SELECT mid FROM batches WHERE state='uploading' AND changed<? LIMIT 20",(time.time()-86400,)).fetchall():
+            for old, in self.connect().execute("SELECT mid FROM batches WHERE state='uploading' AND changed<? LIMIT 20",(time.time()-7*86400,)).fetchall():
                 try:self.discard(self.find(old))
                 except (BridgeFault,OSError):pass
             b=self.find(mid,owner,tid)
             if b:
-                expect([{k:f[k] for k in ('id','name','size','ext','disk')} for f in b['files']]==items,'CONFLICT')
+                expect(normalized(self.manifest(b))==items,'CONFLICT')
             else:
                 count=self.connect().execute("SELECT count(*) FROM batches WHERE state='uploading' AND owner=?",(owner,)).fetchone()[0]
                 expect(count<10 and shutil.disk_usage(self.root).free>sum(f['size'] for f in items)+128_000_000,'SPACE')
                 b=dict(mid=mid,owner=owner,tid=tid,day=datetime.date.today().isoformat(),files=items,state='uploading')
                 self.folder(b).mkdir(parents=True,exist_ok=False)
                 self.save(b)
-            return {'files':[dict(id=f['id'],offset=f['size'] if b['state']!='uploading' else
-                      self.partial(b,f).stat().st_size if self.partial(b,f).exists() else 0) for f in b['files']]}
+            return {'files':[dict(id=f['id'],offset=self.offset(b,f)) for f in b['files']]}
     def put(self,mid,fid,owner,offset,digest,data):
         guid(fid)
         expect(0<len(data)<=CHUNK and hashlib.sha256(data).hexdigest()==digest,'CHECKSUM')
@@ -118,10 +135,10 @@ class Uploads:
             f=next((x for x in b['files'] if x['id']==fid),None)
             expect(f and offset>=0 and offset+len(data)<=f['size'])
             path=self.partial(b,f)
-            expect(offset==(path.stat().st_size if path.exists() else 0),'OFFSET')
+            expect(offset==self.offset(b,f),'OFFSET')
             with path.open('ab') as stream:
                 stream.write(data);stream.flush()
-                if offset+len(data)==f['size']:os.fsync(stream.fileno())
+                os.fsync(stream.fileno())
             f.setdefault('chunks',[]).append([len(data),digest])
             self.save(b)
             return {'offset':offset+len(data)}
@@ -137,6 +154,7 @@ class Uploads:
             folder=self.folder(b)
             if b['state']=='uploading':
                 for f in b['files']:
+                    self.offset(b,f)
                     part=self.partial(b,f)
                     expect(part.is_file() and part.stat().st_size==f['size'],'INCOMPLETE')
                     full=hashlib.sha256()
@@ -147,6 +165,7 @@ class Uploads:
                             full.update(chunk)
                         expect(file.tell()==f['size'],'CHECKSUM')
                     f['digest']=full.hexdigest()
+                    expect(f.get('sha256',f['digest'])==f['digest'],'CHECKSUM')
                     if f['ext'] in IMAGE:
                         im=load_image(part)
                         if f['ext'] not in ('png','jpg','jpeg','webp') or max(im.size)>5000:
@@ -173,6 +192,8 @@ class Uploads:
                     view=safe_child(folder,f.get('view',f['disk']))
                     expect(view.is_file(),'IMAGE')
                     pictures.append({'type':'localImage','path':str(view)})
+                    if len(b['files'])>1:
+                        docs.append('附件 '+str(i+1)+' 对应第 '+str(len(pictures))+' 张图片 '+json.dumps(f['name'],ensure_ascii=False))
                 else:
                     docs.append('附件 '+str(i+1)+' '+json.dumps(f['name'],ensure_ascii=False)+'  '+str(file))
             if docs:

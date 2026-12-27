@@ -19,3 +19,9 @@ The service obtains metadata from the desktop client and uses [Codex app-server]
 A message UUID binds file staging and final submission. The client checks each chunk and Windows checks it again. Once complete, pictures are submitted as local image inputs. Documents are stored under the selected thread and supplied by local path. The native queue receives one submission ID. A timeout after attempted delivery requires human review. Closing the UI does not cancel an accepted task.
 
 The bridge depends on experimental protocol details. Check compatibility after desktop updates. The operator must retain access to Windows for prompts, firewall updates and recovery.
+
+### Changes in 1.5
+
+The task index tracks selected conversations independently of the current page. Background notification tickets can read status only. The question index reads incremental item pages, associates async questions with answer envelopes and stores submission receipts without answer bodies. The optional Windows UI Automation component accepts a narrowly defined form through local pipes. It does not expose a remote click or keyboard endpoint.
+
+The Android app loads its bundled web assets and uses an origin-bound message port. Previews travel through the pinned workstation client. Original files use a dedicated streaming path with the same host and pin checks. The app stages shared content in its private storage. Neither sharing nor device reconnection automatically sends content.

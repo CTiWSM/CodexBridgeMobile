@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,importlib.metadata as md,os,shutil,subprocess,sys,uuid
 import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='1.4.0'
+VERSION='1.5.0'
 NS='http://schemas.microsoft.com/wix/2006/wi'
 def element(parent,tag,**props):
     return ET.SubElement(parent,tag,props)
@@ -13,10 +13,10 @@ def notices(dest):
     for path in ['THIRD_PARTY_NOTICES.md','LICENSE','requirements.lock']:
         shutil.copyfile(ROOT/path,dest/path)
     shutil.copyfile(ROOT/'notices/Apache-2.0.txt',dest/'Apache-2.0.txt')
-    for name in ('anyio','cffi','click','colorama','cryptography','h11','idna','pillow','psutil','qrcode','starlette','typing_extensions','uvicorn','packaging','pycparser','setuptools'):
+    for name in ('anyio','cffi','click','colorama','cryptography','h11','idna','pillow','markdown-it-py','mdurl','resvg-py','defusedxml','pypdfium2','psutil','qrcode','starlette','typing_extensions','uvicorn','packaging','pycparser','setuptools'):
         dist=md.distribution(name)
         for k,file in enumerate(dist.files):
-            if not file.name.lower().startswith(('license','copying','notice')):continue
+            if not (file.name.lower().startswith(('license','copying','notice')) or 'licenses' in file.parts):continue
             p=Path(file.locate())
             if p.is_file() and p.suffix not in ['.py','.pyc']:
                 shutil.copyfile(p,dest/(name+'-'+str(k)+'-'+file.name+'.txt'))
@@ -31,8 +31,16 @@ def make(work,wix,out):
     if work.exists() and any(work.iterdir()):raise ValueError('Use an empty build directory')
     work.mkdir(exist_ok=True,parents=True);out.mkdir(exist_ok=True,parents=True)
     def run(*args):subprocess.run([str(a) for a in args],cwd=work,check=True)
+    fx=Path(os.environ['WINDIR'])/'Microsoft.NET'/'Framework64'/'v4.0.30319'
+    helper=work/'QuestionWindow.exe'
+    run(fx/'csc.exe','/nologo','/optimize+','/target:exe','/out:'+str(helper),
+        *['/r:'+str(fx/'WPF'/(n+'.dll')) for n in ('UIAutomationClient','UIAutomationTypes','WindowsBase')],
+        '/r:'+str(fx/'System.Web.Extensions.dll'),ROOT/'QuestionWindow.cs')
     run(sys.executable,'-B','-m','PyInstaller','--noconsole','--onedir','--noupx','--log-level','WARN',
-        '--name','BridgeMobile','--add-data',str(ROOT/'web')+';web',
+        '--name','BridgeMobile','--add-binary',str(helper)+';.',
+        '--collect-all','pypdfium2_raw','--collect-all','pypdfium2','--collect-all','resvg_py',
+        '--hidden-import','markdown_it','--hidden-import','defusedxml.ElementTree',
+        '--add-data',str(ROOT/'web')+';web',
         '--add-data',str(ROOT/'windows/firewall.ps1')+';windows',
         '--hidden-import','PIL.WebPImagePlugin','--hidden-import','uvicorn.loops.asyncio',
         '--hidden-import','uvicorn.protocols.http.h11_impl','--hidden-import','uvicorn.lifespan.off',

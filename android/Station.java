@@ -13,6 +13,10 @@ import org.json.*;
 /** The QR provides a one-time enrollment capability and a pin for exactly one workstation. */
 final class Station {
     static final String PREF="workstation";
+    static String text(Context app,String en,String zh){
+        String lang=app.getSharedPreferences(PREF,0).getString("lang","auto");
+        return "zh".equals(lang)||"auto".equals(lang)&&"zh".equals(Locale.getDefault().getLanguage())?zh:en;
+    }
     final String pin;
     final String[] names,hosts;
     final boolean[] vpn;
@@ -72,16 +76,26 @@ final class Station {
         app.getSharedPreferences(PREF,0).edit().putString("routes",config.toString()).apply();
     }
     boolean pending(){return !ticket.isEmpty();}
-    private String device(String host)throws Exception{return MainIdentity.credential(pin+"|"+host);}
+    HttpsURLConnection connection(String host,String method)throws Exception{
+        if(!Arrays.asList(hosts).contains(host)||(!METHODS.contains(method)&&!"notices/poll".equals(method)))throw new IOException();
+        HttpsURLConnection c=(HttpsURLConnection)new URL("https://"+host+"/api/"+method).openConnection(Proxy.NO_PROXY);
+        c.setSSLSocketFactory(factory);
+        c.setInstanceFollowRedirects(false);
+        c.setUseCaches(false);
+        return c;
+    }
+    String device(String host)throws Exception{return MainIdentity.credential(pin+"|"+host);}
     static final Set<String> METHODS=new HashSet<>(Arrays.asList("identify","login","biometric/start","biometric/finish",
         "biometric/disable","logout","list","seen","catalog","selection","create","upload/begin","upload/cancel",
-        "upload/chunk","messages","send"));
+        "upload/chunk","messages","send","output","questions","questions/answer","notices/setup",
+        "search","locate","read-receipt","desktop/open","delivery","tasks","message-status",
+        "fork-point","fork","rename","queue","queue/change","control","control/change","options","options/set"));
     JSONObject call(String host,String method,String session,String body,JSONObject chunk,boolean probe)throws Exception{
         if(!METHODS.contains(method)||!Arrays.asList(hosts).contains(host)||!session.matches("[A-Za-z0-9_-]{0,120}"))throw new IOException();
         String origin="https://"+host;
-        HttpsURLConnection c=(HttpsURLConnection)new URL(origin+"/api/"+method).openConnection(Proxy.NO_PROXY);
+        HttpsURLConnection c=connection(host,method);
         try{
-            c.setSSLSocketFactory(factory);
+            // Pin applied by connection() before any request body is sent.
             c.setInstanceFollowRedirects(false);c.setUseCaches(false);
             c.setConnectTimeout(probe?3200:9000);c.setReadTimeout(probe?4500:126000);
             c.setRequestMethod("POST");c.setDoOutput(true);
@@ -100,6 +114,8 @@ final class Station {
                 raw=Base64.getDecoder().decode(body);
             }else{
                 c.setRequestProperty("Content-Type","application/json");
+                if(method.equals("output") && new JSONObject(body).optString("mode").equals("original"))
+                    throw new IOException("Use the streaming file channel");
                 if(method.equals("identify")||method.equals("login")){
                     JSONObject obj=new JSONObject(body);
                     obj.put("pair",probe?"":ticket);
@@ -122,7 +138,12 @@ final class Station {
                 byte[] buf=new byte[16384];int n;
                 while((n=in.read(buf))!=-1){if(b.size()+n>24*1024*1024)throw new IOException();b.write(buf,0,n);}
             }
-            JSONObject response=new JSONObject(b.toString("UTF-8"));
+            JSONObject response;
+            if("output".equals(method)&&code==200){
+                response=new JSONObject().put("binary",Base64.getEncoder().encodeToString(b.toByteArray()))
+                    .put("mime",c.getContentType()).put("pixels",c.getHeaderField("X-Pixels"))
+                    .put("pages",c.getHeaderField("X-Page-Count"));
+            }else response=new JSONObject(b.toString("UTF-8"));
             if(!probe&&method.equals("login")&&code==200&&response.has("session"))ticket="";
             return new JSONObject().put("code",code).put("data",response);
         }finally{c.disconnect();}

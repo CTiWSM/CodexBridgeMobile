@@ -1,0 +1,37 @@
+/* The question sheet is separate from the ordinary composer. */
+#questionBar[hidden],#questionMore[hidden],#reviewQuestion[hidden],#questionNote[hidden]{display:none!important}
+#questionBar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-radius:0;padding:8px 16px;background:var(--warm);color:var(--warn);font-size:14px;text-align:left}
+#questionBadgeText,.questionLine b{font-weight:650}
+#questionBarHint{font-size:12px}
+#questionListTitle{flex:1}
+#questionScroll{flex:1;min-height:0;overscroll-behavior:contain}
+#questionSubject{margin:13px 2px 9px;font-size:13px;color:var(--quiet);overflow-wrap:anywhere}
+#questionFields{display:flex;flex-direction:column;gap:14px}
+#questionFields .studioCell{border:1px solid var(--line);border-radius:14px;font-size:14px}
+#questionFields .studioCell small{min-width:64px}
+#questionNote{margin:12px 0 15px;padding:12px 13px;background:var(--mist);color:var(--accent);border-radius:12px;font-size:13px;line-height:1.55}
+#questionNote.warn{background:var(--warm);color:var(--warn)}
+#questionMore{width:100%;padding:12px;margin-top:4px}
+.qCard,#messages .questionPreview{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;width:100%;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:16px;text-align:left;overflow-wrap:anywhere;white-space:normal}
+#messages .questionPreview{margin:14px 0 16px;align-self:stretch;width:100%;background:var(--mist);font-size:14px;line-height:1.62}
+#messages .questionPreview.openQuestion{background:var(--warm)}
+.questionExcerpt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+.questionLine{display:flex;justify-content:space-between;gap:9px;font-size:14px;align-items:center;color:var(--accent)}
+.openQuestion .questionLine b{color:var(--warn)}
+.questionLine small,.questionPreview small{color:var(--quiet);font-size:12px}
+.questionPreview.openQuestion>small{font-weight:600;color:var(--warn)}
+.qCard .hint{margin:0;line-height:1.6}
+.answerChoices{border:0;margin:0;padding:0;min-inline-size:0}
+.answerChoices legend{font-weight:600;font-size:16px;margin:0 0 10px;line-height:1.65;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.answerChoice,.otherAnswer,.oldChoice,.givenAnswer{display:flex;align-items:flex-start;min-height:44px;gap:9px;font-size:15px;text-align:left;padding:11px 12px;background:var(--page);border:1px solid var(--line);border-radius:12px;margin:0 0 8px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.answerChoice{cursor:pointer}
+.answerChoice input[type=radio]{appearance:auto;flex:none;accent-color:var(--accent);height:18px;width:18px;padding:0;margin:3px 0 0}
+.answerChoice:has(input:checked),.otherAnswer:focus,.givenAnswer{border-color:var(--accent);background:var(--tag);color:var(--accent)}
+.otherAnswer{width:100%;resize:vertical;min-height:78px;max-height:32dvh}
+#askLine{max-height:48dvh;overflow:auto}
+#reviewQuestion{margin-bottom:8px;color:var(--accent);border-color:var(--accent)}
+#filters{overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#filters button{flex:none;padding:0 9px;gap:4px}
+#filters button[data-filter="待回答"]:not(.on),.questionPill{background:var(--warm);color:var(--warn)}
+.questionPill{display:inline-flex;font-size:11px;white-space:nowrap;padding:2px 7px;font-weight:650;border-radius:9px;align-items:center}
+@media(max-width:420px){#filters{gap:5px;padding-inline:11px}#filters button{padding:0 8px;font-size:12px}#filters small{font-size:11px}}

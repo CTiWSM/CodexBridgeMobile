@@ -8,11 +8,18 @@
 <script defer src="/markdown-it/markdown-it.min.js"></script><script defer src="/dompurify/purify.min.js"></script>
 <script defer src="/katex/katex.min.js"></script><script defer src="/katex/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="/workspace.css">
-<script defer src="/i18n.js"></script><script defer src="/transport.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script>
+<link rel="stylesheet" href="/view.css"><link rel="stylesheet" href="/desk.css">
+<script defer src="/i18n.js"></script><script defer src="/transport.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/view.js"></script><script defer src="/desk.js"></script>
+<link rel="stylesheet" href="/upgrade.css">
+<script defer src="/operations.js"></script><script defer src="/outbox.js"></script>
+<link rel="stylesheet" href="/studio.css">
+<script defer src="/studio.js"></script><script defer src="/composer.js"></script>
+<link rel="stylesheet" href="/questions.css">
+<script defer src="/questions.js"></script>
 </head><body>
 <div id="curtain" hidden>已隐藏内容</div>
 <main id="gate">
-  <div class="brand"><img src="/icon192.png" alt=""><span>Codex Bridge</span><small>MOBILE</small><button class="language" aria-label="Language" id="lang">EN</button></div>
+  <div class="brand"><img src="/icon192.png" alt=""><span>Codex Bridge</span><small>MOBILE</small><button class="language" aria-label="Language" id="lang">EN</button><button class="text" id="gateRoutes" hidden>切换线路</button></div>
   <section class="card">
     <div class="symbol" data-i="lock"></div>
     <h1>连接 Windows</h1>
@@ -34,11 +41,15 @@
 </main>
 <section id="chat" hidden>
   <header>
-   <button data-i="menu" id="threads" aria-label="我的对话"></button>
-   <div id="heading"><b id="title">我的对话</b><small><em id="dot"></em><span id="route">Windows</span><span id="mode"></span></small></div>
-   <button data-i="refresh" id="refresh" aria-label="刷新"></button>
+   <button data-i="back" id="threads" aria-label="我的对话"></button>
+   <div id="heading"><b role="button" tabindex="0" id="title">我的对话</b><small><em id="dot"></em><span role="button" tabindex="0" id="route">Windows</span><span role="button" tabindex="0" id="mode"></span><span role="button" tabindex="0" id="queueN" hidden></span></small></div>
+   <button data-i="search" id="findHere" aria-label="搜索本对话"></button>
    <button data-i="lock" id="lock" aria-label="立即锁定"></button>
+   <button data-i="more" id="chatOptions" aria-label="对话操作"></button>
   </header>
+  <button id="questionBar" hidden><span id="questionBadgeText"></span><small id="questionBarHint"></small></button>
+  <button id="problemBar" hidden></button>
+  <div id="anchorBar" hidden><button id="goSearch" class="text">返回搜索</button><span id="whereAmI"></span><button id="latest" class="text">回到最新</button></div>
   <div id="alert" role="status" hidden></div>
   <section id="timeline" aria-label="对话内容">
    <button class="older" id="more" hidden>加载较早消息</button>
@@ -48,31 +59,176 @@
   <button id="bottom" data-i="down" hidden aria-label="回到底部"></button>
   <footer>
    <div id="delivery" role="status" hidden></div>
-   <details id="pending" hidden><summary id="queuedCount"></summary><div id="queued"></div></details>
+   <div id="receipt" hidden>
+     <div class="receiptInfo"><strong id="receiptTitle"></strong><small id="receiptHint"></small></div>
+     <button id="wake" type="button" hidden>唤起对话</button><button id="verifySend" type="button" hidden>复查</button>
+   </div>
+   <button id="pending" hidden><i data-i="clock"></i><b id="queuedCount"></b><span>查看队列 ›</span></button>
+   <div id="activeLine" hidden><button id="liveDetail"></button><button id="stopLive" hidden>■ 停止</button></div>
+   <div id="draftState" role="status"></div>
+   <div id="draftGuard" hidden><span id="filesNeeded"></span><button id="dropNeeded" class="text">清除记录</button></div>
    <div id="composer">
     <div id="fileChips" class="fileChips" hidden></div>
     <div id="transfer" hidden>
       <div class="xrow"><span id="transferText" role="status"></span><button class="text" id="cancelUpload">取消上传</button><button class="text" id="againUpload" hidden>重试</button></div>
       <progress id="fileProgress" max="100" value="0"></progress>
     </div>
-    <textarea id="body" aria-label="输入消息" placeholder="给 Windows 上的 Codex 发消息…" rows="2" maxlength="16000" autocomplete="off"></textarea>
-    <div class="sendbar"><button id="plusFiles" aria-label="添加照片或文件" data-i="plus"></button><span>继承原会话设置 · 原生排队</span><button data-i="send" id="send" disabled aria-label="发送消息"></button></div>
+    <div id="writer"><textarea id="body" aria-label="输入消息" placeholder="给 Windows 上的 Codex 发消息…" rows="2" maxlength="16000" autocomplete="off"></textarea><button id="expandDraft" aria-label="全屏编辑">⛶</button></div>
+    <div class="sendbar"><button id="plusFiles" aria-label="添加照片或文件" data-i="plus"></button>
+     <button class="chipSelect" id="modelMenu">继承模型</button>
+     <button id="fastToggle" aria-label="生成速度" title="生成速度"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg></button>
+     <button id="sendMode" hidden>排队 ▾</button>
+     <button data-i="send" id="send" disabled aria-label="发送消息"></button></div>
    </div>
   </footer>
 </section>
 <dialog id="drawer">
- <div class="top"><h2>我的对话</h2><button id="close" data-i="close" aria-label="关闭"></button></div>
- <div class="tools"><button class="primary" id="newThread"><i data-i="plus"></i>新建对话</button><button class="secondary" id="addThread"><i data-i="folder"></i>纳入对话</button></div>
- <input id="search" type="search" placeholder="搜索对话、项目或 UUID" aria-label="搜索" autocomplete="off">
- <div class="xrow drawerLine"><span id="countThreads"></span><button id="manageThreads" class="text">管理</button></div>
+ <div class="top inboxTitle">
+  <h2>我的对话</h2>
+  <span class="statusLive" id="inboxNet"></span>
+  <button id="drawerSettings" data-i="settings" aria-label="设置"></button>
+  <button id="close" data-i="close" aria-label="回到当前对话"></button>
+ </div>
+ <div class="findRow"><i data-i="search"></i><input id="search" type="search" placeholder="搜索对话或项目" aria-label="筛选对话" autocomplete="off"><button id="findAll" class="text">查正文</button></div>
+ <div id="filters" role="group" aria-label="状态筛选"></div>
+ <div class="xrow drawerLine"><span id="countThreads"></span><button id="drawerBox" class="text">发件箱</button><button id="manageThreads" class="text">管理</button></div>
  <div id="list"></div>
  <button class="secondary" id="langDrawer">Language · 语言</button>
- <div class="hint">与 Windows 和已配对的浏览器共享名单。</div>
- <button id="install" class="secondary" hidden>安装到手机桌面</button>
- <button id="pin" class="secondary">创建桌面快捷方式</button>
- <p id="pinInfo" class="hint" hidden>点 Chrome 右上角 ⋮，选择「添加到主屏幕」，再选择「创建快捷方式」。图标仅保存网页地址。</p>
- <button id="fingerDisable" class="secondary" hidden>关闭指纹登录</button>
- <button id="logout" class="secondary"><i data-i="lock"></i>锁定连接</button>
+ <button id="addMenu" data-i="plus" aria-label="添加对话"></button>
+</dialog>
+<dialog id="addChoice">
+ <div class="top"><h2>添加对话</h2><button data-i="close" data-dismiss aria-label="关闭"></button></div>
+ <button class="bigAction" id="newThread"><i data-i="plus"></i>新建对话</button>
+ <button class="bigAction" id="addThread"><i data-i="folder"></i>纳入已有对话</button>
+</dialog>
+<dialog id="prefs" class="sheetPage">
+ <div class="top"><button data-i="back" data-dismiss aria-label="返回"></button><h2>设置与详情</h2></div>
+ <section class="pageBody">
+  <div id="contextActions" class="options" hidden>
+   <button class="prefline" id="taskHistory">任务记录<span>›</span></button>
+   <button class="prefline" id="renameEntry">重命名<span>›</span></button>
+   <button class="prefline" id="forkEntry">从最近完成的回复分支<span>›</span></button>
+  </div>
+  <button id="prefsBox" class="prefline options">加密发件箱<span>›</span></button>
+  <h3>连接与安全</h3>
+  <div class="options">
+   <div class="prefline"><span>当前线路</span><b id="netDetails"></b></div>
+   <button class="prefline" id="changeRoutes" hidden>切换线路<span>›</span></button>
+   <label class="prefline" id="autoRow" hidden>启动时自动选线<input type="checkbox" id="autoConnect"></label>
+   <button class="prefline" id="logout">立即锁定<i data-i="lock"></i></button>
+   <button class="prefline" id="fingerDisable" hidden>关闭指纹登录<span>›</span></button>
+  </div>
+  <h3>对话与阅读</h3>
+  <div class="options"><label class="prefline">发送确认<select id="confirmStyle"><option value="smart">智能确认</option><option value="always">始终确认</option><option value="quick">快速发送</option></select></label>
+   <button id="promptList" class="prefline">常用提示词<span>›</span></button></div>
+  <div class="options">
+   <label class="prefline">自动保存文字草稿<input id="autosave" type="checkbox"></label>
+   <label class="prefline">恢复上次阅读位置<input id="remember" type="checkbox"></label>
+   <button class="prefline" id="refresh">同步当前页面<i data-i="refresh"></i></button>
+   <button class="prefline" id="wipe">清除本机草稿和阅读记录<span>›</span></button>
+  </div>
+  <div id="noticePrefs" hidden>
+   <h3>任务提醒</h3>
+   <div class="options">
+    <label class="prefline">手机系统通知<input id="notify" type="checkbox"></label>
+    <label class="prefline">任务完成<input id="notifyDone" type="checkbox"></label>
+    <label class="prefline">提问、异常和待处理<input id="notifyProblem" type="checkbox"></label>
+   </div>
+   <p id="watchHint" class="hint"></p>
+  </div>
+  <h3>详情与帮助</h3>
+  <div class="options">
+   <div class="prefline" id="deviceRow" hidden><span>设备编号</span><b id="deviceTag"></b></div>
+   <div class="prefline"><span>版本</span><span id="version"></span></div>
+   <div class="prefline"><span>安全</span><span>HTTPS · 闲置 15 分钟锁定</span></div>
+   <div class="prefline"><span>最近同步</span><span id="syncAt">待同步</span></div>
+   <button class="prefline" id="copyChat">复制对话名称<i data-i="copy"></i></button>
+   <div class="prefline" id="chatID"></div>
+   <button class="prefline" id="install" hidden>安装到手机桌面</button>
+   <button class="prefline" id="pin">创建桌面快捷方式</button>
+   <p id="pinInfo" class="hint" hidden>在浏览器菜单中选择「添加到主屏幕」。</p>
+  </div>
+  <p class="hint">按最终回答时间排序。已配对客户端共享对话名单。文字草稿和发件箱保存在本机。主动确认发送后才上传附件。切换 Tailscale 可能暂停其他 VPN。</p>
+  <p class="hint" id="settingsInfo" role="status"></p>
+ </section>
+</dialog>
+<dialog id="actions">
+ <div class="top"><h2 id="actionTitle"></h2><button data-i="close" data-dismiss aria-label="关闭"></button></div>
+ <button class="bigAction" id="rowTasks">任务记录</button>
+ <button class="bigAction" id="rowRename">重命名</button>
+ <button class="bigAction" id="rowFork">从最近完成的回复分支</button>
+</dialog>
+<dialog id="nameSheet">
+ <div class="top"><h2 id="actionHeading"></h2><button data-i="close" data-dismiss aria-label="关闭"></button></div>
+ <p class="hint" id="actionContext"></p>
+ <label for="nextTitle">对话名称</label><input id="nextTitle" maxlength="120" autocomplete="off">
+ <p class="hint" id="actionDesc"></p><div id="actionError" class="attention" role="alert"></div>
+ <div class="buttons"><button class="secondary" data-dismiss>取消</button><button class="primary" id="commitAction">确认</button></div>
+</dialog>
+<dialog id="records" class="sheetPage">
+ <div class="top"><button data-i="back" data-dismiss aria-label="返回"></button><h2>任务记录</h2><button id="taskReload" data-i="refresh" aria-label="刷新任务"></button></div>
+ <section class="pageBody"><h3 id="taskContext"></h3><div id="taskRows"></div></section>
+</dialog>
+<dialog id="outbox" class="sheetPage">
+ <div class="top"><button data-i="back" data-dismiss aria-label="返回"></button><h2>加密发件箱</h2><button id="boxReload" data-i="refresh" aria-label="核对发件箱"></button></div>
+ <section class="pageBody">
+  <p id="boxStatus" class="hint" role="status"></p>
+  <div id="boxItems"></div>
+  <h3>本机存储</h3>
+  <div class="options">
+   <label class="prefline">容量上限<select id="boxCap"><option value="250">250 MB</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option></select></label>
+   <label class="prefline">保留期限<select id="boxDays"><option value="1">1 天</option><option value="3">3 天</option><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option></select></label>
+  </div>
+  <p class="hint">过期内容会标记提醒，由你确认清理。Windows 确认接收后清除本机发送副本。不会自动重发。</p>
+ </section>
+</dialog>
+<dialog id="receive" class="sheetPage">
+ <div class="top"><button data-i="back" data-dismiss aria-label="返回"></button><h2>分享至 Bridge</h2></div>
+ <section class="pageBody"><div id="incomingCard"></div>
+ <div id="destinations"><h3>选择发送到哪里</h3><div class="findRow"><input type="search" id="targetFilter" placeholder="搜索对话或项目" aria-label="筛选分享目标"><button id="shareNew" class="text">新建</button></div>
+ <div id="shareList" class="options"></div></div>
+ <div id="shareConflict" hidden><h3 id="conflictTitle"></h3><div class="options">
+ <button class="bigAction" id="mergeShare">追加到现有草稿</button>
+ <button class="bigAction" id="splitShare">单独编辑，原草稿存入发件箱</button>
+ <button class="bigAction" id="cancelShare">重新选择</button></div></div>
+ <div id="shareWarning" role="alert" class="attention"></div></section>
+</dialog>
+<dialog id="boxConfirm">
+ <h2 id="boxPrompt"></h2><p class="hint" id="boxNote"></p>
+ <div class="buttons"><button data-dismiss class="secondary">取消</button><button id="acceptBox" class="primary">确认</button></div>
+</dialog>
+<dialog id="questionPanel" class="sheetPage" aria-labelledby="questionListTitle">
+ <div class="top"><button id="questionBack" data-i="back" aria-label="返回"></button>
+ <h2 id="questionListTitle">对话提问</h2><button id="questionRetry" data-i="refresh" aria-label="核对问题"></button></div>
+ <section id="questionScroll" class="pageBody">
+  <p id="questionSubject"></p><div id="questionNote" role="status" hidden></div>
+  <div id="questionFields"></div><button class="text" id="questionMore" hidden>读取本轮更早的问答</button>
+ </section>
+</dialog>
+<dialog id="studio" class="sheetPage studioPage">
+ <div class="top"><button id="studioBack" data-i="back" aria-label="返回"></button><h2 id="studioTitle"></h2><button id="studioExtra" class="text" hidden></button></div>
+ <div id="studioNote" role="status" hidden></div><section id="studioBody" class="pageBody"></section>
+ <div id="studioBar" class="buttons" hidden></div>
+</dialog>
+<dialog id="studioAsk">
+ <h2 id="askTitle"></h2><p id="askLine" class="hint"></p><div id="askError" class="attention" role="status"></div>
+ <div class="buttons"><button class="secondary" id="askCancel">取消</button><button class="primary" id="askYes">确定</button></div>
+</dialog>
+<dialog id="largeEditor" class="sheetPage">
+ <div class="top"><button id="foldEditor" data-i="back" aria-label="退出全屏"></button><h2>编辑消息</h2><button id="doneEditing" class="text">完成</button></div>
+ <div id="editorTo"></div><textarea id="longText" maxlength="16000" aria-label="全屏编辑提示词" placeholder="输入消息…"></textarea>
+ <div id="longBar"><button id="draftUndo" aria-label="撤销">↶</button><button id="draftRedo" aria-label="重做">↷</button><span id="wordCount"></span><button id="longSend" class="primary">发送</button></div>
+</dialog>
+<dialog id="wipeConfirm">
+ <h2>清除本机草稿与阅读位置？</h2><p class="hint">会丢弃当前未发送内容，不影响 Windows 的对话和任务。</p>
+ <div class="buttons"><button class="secondary" data-dismiss>取消</button><button class="primary" id="doWipe">确认清除</button></div>
+</dialog>
+<dialog id="lookup" class="sheetPage">
+ <div class="top"><button data-i="back" data-dismiss aria-label="返回"></button><h2>搜索消息</h2></div>
+ <div class="findRow"><i data-i="search"></i><input id="words" type="search" placeholder="输入原文关键词" aria-label="搜索正文" enterkeyhint="search" maxlength="128" autocomplete="off"><button id="runSearch" class="text">搜索</button></div>
+ <div class="scopes"><button id="scopeHere">本对话</button><button id="scopeAll">全部已纳入</button></div>
+ <div id="lookupHint" role="status"></div><div id="hits"></div>
+ <button class="text" id="nextHits" hidden>继续搜索</button>
 </dialog>
 <dialog id="catalogDialog">
  <div class="top"><h2 id="catalogTitle">纳入对话</h2><button id="catalogClose" aria-label="关闭" data-i="close"></button></div>
@@ -89,11 +245,17 @@
  <button class="primary" id="catalogOK" disabled>确认纳入</button>
 </dialog>
 <dialog id="chooseFiles">
- <div class="top"><h2>添加附件</h2><button data-i="close" aria-label="关闭" id="closeFiles"></button></div>
+ <div class="top"><h2>添加内容</h2><button data-i="close" aria-label="关闭" id="closeFiles"></button></div>
  <div class="sources">
    <button data-choose="takePhoto"><i data-i="camera"></i>拍照</button>
    <button data-choose="pickPhoto"><i data-i="photo"></i>相册</button>
    <button data-choose="pickFile"><i data-i="folder"></i>文件</button>
+ </div>
+ <div class="sources toolsRow">
+   <button id="pasteNow">剪贴板</button><button id="pickQuote">引用回复</button><button id="prompts">提示词</button>
+ </div>
+ <div class="sources toolsRow">
+   <button id="pickDraft">发件箱</button><button id="earlierCommands">历史指令</button><button id="versions">草稿版本</button>
  </div>
  <p id="limits" class="hint"></p>
 </dialog>
@@ -107,8 +269,21 @@
 </dialog>
 <dialog id="confirm">
   <div class="top"><h2>发送到这个对话？</h2></div>
-  <strong id="dest"></strong><pre id="review"></pre>
+  <strong id="dest"></strong><p id="destDetails" class="hint"></p><pre id="review"></pre>
   <div id="reviewFiles" class="fileChips" hidden></div>
-  <p>Windows 会继承原会话的模型与权限。如果有任务正在执行，这条指令将排队等待。</p>
+  <p id="reviewMode"></p>
+  <button id="reviewQuestion" class="secondary" hidden>保留草稿，先回答问题</button>
   <div class="buttons"><button class="secondary" id="no">返回修改</button><button class="primary" id="yes">确认发送</button></div>
-</dialog></body></html>
+</dialog>
+<dialog id="viewer" aria-label="查看回复文件">
+ <div class="viewerTop">
+  <button id="viewerClose" data-i="close" aria-label="关闭预览"></button>
+  <div class="threadLabel"><b id="viewerName"></b><small id="viewerNote"></small></div>
+  <button id="actualImage" hidden>原图</button>
+ </div>
+ <div id="viewStage" tabindex="0"><img id="viewPicture" alt="" draggable="false" hidden><pre id="viewText" hidden></pre><div id="viewError" role="status"></div></div>
+ <nav id="viewNav" hidden><button id="prevImage" aria-label="上一项">‹</button><span id="viewIndex"></span><button id="nextImage" aria-label="下一项">›</button></nav>
+ <div class="viewActions" id="viewActions"></div>
+</dialog>
+<div id="outToast" role="status" hidden><div class="xrow"><span id="outLabel"></span><button id="outAction" class="text">取消</button></div><progress max="100" id="outProgress"></progress></div>
+</body></html>

@@ -1,0 +1,37 @@
+/* Task and local content sheets share reading and contrast settings with the inbox. */
+#prefsBox{margin:12px 0 0;border-radius:14px;background:var(--bg)}
+#contextActions{margin-top:12px}
+#nameSheet input{display:block;width:100%;border:1px solid var(--line);background:var(--page);color:var(--ink);padding:13px;font-size:16px;border-radius:12px;margin:6px 0 12px}
+#actionTitle,#actionContext,#conflictTitle,.attention,#boxNote{overflow-wrap:anywhere}
+#actionContext{max-height:22vh;overflow-y:auto}
+#records .pageBody,#receive .pageBody,#outbox .pageBody{flex:1;min-height:0;padding-top:12px}
+#records .top h2,#outbox .top h2{flex:1}
+#taskContext{line-height:1.5;margin-top:2px;overflow-wrap:anywhere}
+#taskRows,.smallActions,#boxItems{display:flex;gap:10px}
+#taskRows,#boxItems{flex-direction:column}
+.smallActions{justify-content:flex-end}
+.record{border:1px solid var(--line);background:var(--bg);border-radius:16px;overflow:hidden;padding:0 15px}
+.record summary{cursor:pointer;display:flex;align-items:center;gap:9px;padding:15px 0;list-style:none}
+.record summary::after{content:"›";font-size:20px;color:var(--quiet);transition:transform .15s}
+.record[open] summary::after{transform:rotate(90deg)}
+.record summary strong{flex:1;color:var(--accent);font-size:15px}
+.record summary strong.warn,.attention{color:var(--warn)}
+.attention{font-size:14px;margin:10px 0}
+.record summary small,.boxCard small{display:block;font-size:12px;color:var(--quiet)}
+.recordBody{border-top:1px solid var(--line);padding:9px 0}
+.recordLine{display:flex;justify-content:space-between;line-height:1.9;font-size:14px;color:var(--quiet)}
+.recordLine b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.record .text{min-height:40px;padding:6px 8px}
+.boxCard{padding:12px 14px;overflow-wrap:anywhere}
+.clipText{max-height:9em;white-space:pre-wrap;font-size:14px;overflow:auto}
+#shareList{margin-top:12px}
+#shareList .bigAction{display:block}
+#shareList b,#shareList small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shareList small{color:var(--quiet)}
+#outbox select{width:auto;max-width:125px;padding:7px 12px;font-size:14px;margin:0;border-radius:10px;border:1px solid var(--line);background:var(--page);color:var(--ink)}
+#drawerBox{margin-left:auto;margin-right:10px}
+#mode{cursor:pointer}
+#messages .meta .pointFork{margin-left:auto;color:var(--accent)}
+#messages .meta .pointFork+button{margin-left:2px}
+#actions h2{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#drawer [data-tid]{user-select:none;-webkit-user-select:none}

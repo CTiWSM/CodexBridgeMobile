@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Added reply sorting, status filters, search, pins, rename, forks and task receipts.
+- Added native queue editing, reordering and withdrawal with conflict checks, model controls on eligible idle chats, and owner-aware stop and steer actions.
+- Added output previews and downloads, fullscreen editing, quotes, saved prompts, encrypted drafts and outbox, Android sharing and opt-in notifications.
+- Added asynchronous question cards and optional device-specific Windows foreground replies. The Windows panel controls access.
+- Upgrade the MSI and APK together. The public signing identities and data directory are unchanged.
+
 ## 1.4.0
 
 First public distribution of Codex Bridge Mobile.
