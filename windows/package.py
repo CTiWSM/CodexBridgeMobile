@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,importlib.metadata as md,os,shutil,subprocess,sys,uuid
 import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='1.5.0'
+VERSION='1.6.0'
 NS='http://schemas.microsoft.com/wix/2006/wi'
 def element(parent,tag,**props):
     return ET.SubElement(parent,tag,props)
@@ -13,7 +13,7 @@ def notices(dest):
     for path in ['THIRD_PARTY_NOTICES.md','LICENSE','requirements.lock']:
         shutil.copyfile(ROOT/path,dest/path)
     shutil.copyfile(ROOT/'notices/Apache-2.0.txt',dest/'Apache-2.0.txt')
-    for name in ('anyio','cffi','click','colorama','cryptography','h11','idna','pillow','markdown-it-py','mdurl','resvg-py','defusedxml','pypdfium2','psutil','qrcode','starlette','typing_extensions','uvicorn','packaging','pycparser','setuptools'):
+    for name in ('zeroconf','ifaddr','anyio','cffi','click','colorama','cryptography','h11','idna','pillow','markdown-it-py','mdurl','resvg-py','defusedxml','pypdfium2','psutil','qrcode','starlette','typing_extensions','uvicorn','packaging','pycparser','setuptools'):
         dist=md.distribution(name)
         for k,file in enumerate(dist.files):
             if not (file.name.lower().startswith(('license','copying','notice')) or 'licenses' in file.parts):continue
@@ -39,6 +39,7 @@ def make(work,wix,out):
     run(sys.executable,'-B','-m','PyInstaller','--noconsole','--onedir','--noupx','--log-level','WARN',
         '--name','BridgeMobile','--add-binary',str(helper)+';.',
         '--collect-all','pypdfium2_raw','--collect-all','pypdfium2','--collect-all','resvg_py',
+        '--collect-all','zeroconf','--collect-all','ifaddr',
         '--hidden-import','markdown_it','--hidden-import','defusedxml.ElementTree',
         '--add-data',str(ROOT/'web')+';web',
         '--add-data',str(ROOT/'windows/firewall.ps1')+';windows',

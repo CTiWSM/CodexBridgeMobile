@@ -6,6 +6,14 @@ Use this project on a private network with devices you control. The shared conve
 
 **If a phone is lost**, use the Windows panel to revoke all devices. Change the Bridge password, remove the missing device from Tailscale if applicable, and review recent tasks and approvals. Disconnecting a phone does not cancel tasks already accepted by Codex.
 
+## LAN discovery and privacy
+
+The service follows a unique lease on the same approved physical adapter, Windows profile and RFC 1918 subnet. Its rule limits TCP 18463 to the installed program, selected interface and subnet. Tailscale retains its single-peer rule. No inbound discovery rule is installed.
+
+LAN observers may see the workstation's .local name, a stable route tag, address and port. DNS-SD carries no password, QR invitation, chat data or device secret. The public tag does not grant access. Android checks the exact pinned certificate, its validity and the enrolled IP subject alternative name. The server checks the actual destination, route, origin, source subnet and original credential.
+
+For networks that drop multicast, the service can repeat the same public announcement to a recently paired source on startup or after a lease change. Windows stores the source and PC IPv4, verification time and a non-login device tag under current-user DPAPI. A hint is eligible for at most 24 hours and only while the original authorization and password epoch remain valid. A reassigned IP could receive this public announcement. It cannot acquire the prior device credentials.
+
 ## What is protected
 
 - The listener binds selected private IPv4 interfaces. It checks the network profile, the peer subnet or selected Tailscale source, the HTTPS origin, host and paired credential. Network restrictions do not replace a password.

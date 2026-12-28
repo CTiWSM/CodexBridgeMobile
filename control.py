@@ -5,7 +5,7 @@ import psutil
 from private_store import HOME,ROOT,PORT,read,write,stamp,create_password,password_ok
 from pairing import invite,withdraw
 from security import revoke
-from networks import detect
+from networks import detect,active
 
 FROZEN=bool(getattr(sys,'frozen',False))
 EXE=Path(sys.executable).resolve()
@@ -36,7 +36,7 @@ def startup(enabled):
             except FileNotFoundError:pass
 
 def firewall(remove=False):
-    items=[dict(address=r['address'],peer=r['network'].split('/')[0]) for r in read('networks.dat',[])]
+    items=[{key:r[key] for key in ('kind','address','network','alias')} for r in read('networks.dat',[])]
     if not FROZEN or not (items or remove):raise ValueError('setup')
     payload=base64.b64encode(json.dumps(items).encode('ascii')).decode()
     shell=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
@@ -98,7 +98,7 @@ def window():
     import concurrent.futures as cf
     import qrcode
     root=tk.Tk()
-    root.title('Codex Bridge Mobile   ·   1.5.0')
+    root.title('Codex Bridge Mobile   ·   1.6.0')
     root.geometry('845x'+str(min(710,root.winfo_screenheight()-85)));root.minsize(735,570)
     pool=cf.ThreadPoolExecutor(max_workers=2)
     color='#096b59'
@@ -188,7 +188,7 @@ def window():
         if browser:
             active=routeBox.get().split(' ')[0]
             if active not in st['routes']:err(t('Choose a live route first.','请先选择在线线路。'));return
-            endpoint=active+':'+str(PORT)
+            endpoint=(read('host.dat')['name'] if st['routes'][active].get('enrolled',active)!=active else active)+':'+str(PORT)
         if active_qr[0] and active_qr[0].winfo_exists():active_qr[0].destroy()
         value=invite(endpoint)
         view=tk.Toplevel(root);active_qr[0]=view;view.title(t('Single-use pairing code','一次性配对码'))
@@ -230,8 +230,9 @@ def window():
     candidates=[];selected=set()
     def populate(data):
         candidates[:]=data;selected.clear();choices.delete(*choices.get_children())
+        matched=active(read('networks.dat',[]),data)
         for i,entry in enumerate(data):
-            on=entry in read('networks.dat',[])
+            on=matched.get(entry['address'],{}).get('identity')==entry['identity']
             if on:selected.add(i)
             choices.insert('','end',iid=str(i),values=('✓' if on else '–',entry['label'],entry['address'],entry['network']))
     def toggle(e):
@@ -240,17 +241,22 @@ def window():
             i=int(item);selected.symmetric_difference_update({i})
             choices.set(item,'mark','✓' if i in selected else '–')
     choices.bind('<ButtonRelease-1>',toggle)
-    def apply():
+    def apply(rotate=False):
         if not read('login.dat'):password();return
         data=[candidates[i].copy() for i in sorted(selected)]
         if len({a['address'] for a in data})!=len(data) or not 1<=len(data)<=6:
             err(t('Choose one to six different local addresses.','请选择一至六个不同的本机地址。'));return
-        if read('host.dat') and not ask(t('Renew the server certificate and revoke all pairings? Pair every device again after this change.','更新证书并撤销所有配对？更改后所有设备都需重新扫码。')):return
+        saved=read('networks.dat',[])
+        if not rotate and read('host.dat') and len(active(saved,data))==len(saved)==len(data):
+            busy(start,lambda _:feedback.config(text=t('Same approved networks. Certificate and pairing kept.','已批准的网络未变，已保留证书与配对。')))
+            return
+        if read('host.dat') and not ask(t('Renew the certificate and revoke ALL pairings? Cancel for an address change or offline network.','要更新证书并撤销全部配对吗？仅地址变化或某个网络离线时请取消。')):return
         busy(lambda:provision(data),lambda _:feedback.config(text=t('Saved. Allow the app in Firewall, then open Connect.','已保存。请按需放行防火墙，再打开「连接」。')))
     nbar=row(net);btn(nbar,t('Refresh','刷新'),lambda:busy(detect,populate));btn(nbar,t('Save & start','保存并启动'),apply,True)
     btn(nbar,t('Allow in firewall','放行防火墙'),lambda:busy(firewall))
     btn(nbar,t('Remove rules','删除专用规则'),lambda:busy(lambda:firewall(True)))
-    note(net,t('Saving changes rotates the TLS certificate. Refresh firewall rules if an address changes. Only TCP 18463 for this program is added.','每次保存都会更换证书。地址变动后请重新更新防火墙。仅放行此程序的 TCP 18463。'))
+    btn(row(net),t('Renew certificate and reset pairing…','更换证书并重置配对…'),lambda:apply(True))
+    note(net,t('Run Allow in firewall once after upgrading. DHCP within a selected subnet keeps the certificate and pairings. Changing the network selection resets them.','升级后请点一次「放行防火墙」。已选子网内换址保留证书和配对。改选网络会重置配对。'))
     note(privacy,t('Device access','设备访问'),True)
     approval=tk.BooleanVar(value=conf.get('approve',True))
     def policy():

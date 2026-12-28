@@ -14,7 +14,7 @@ async function run(browser,lang,native){
  const cn=lang==='zh';
  const ctx=await browser.newContext({viewport:{width:396,height:839},isMobile:true,hasTouch:true,deviceScaleFactor:2,
      locale:cn?'zh-CN':'en-US',colorScheme:'light',serviceWorkers:'block',
-     ...(native?{userAgent:'Demo BridgeMobileNative/1.5.0 CBMLang/'+lang}:{})});
+     ...(native?{userAgent:'Demo BridgeMobileNative/1.6.0 CBMLang/'+lang}:{})});
  const page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  const site=native?'https://appassets.androidplatform.net':'https://bridge.example.invalid';

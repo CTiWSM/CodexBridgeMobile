@@ -12,25 +12,29 @@
 
 This independent community project uses the experimental Codex app-server protocol. It is unaffiliated with OpenAI, Microsoft and Tailscale. See the [custom license](LICENSE) before using or distributing it.
 
-## Download v1.5.0
+## Download v1.6.0
 
 | Device | Package | Requirements |
 | --- | --- | --- |
-| Computer | [Windows x64 installer](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.5.0/CodexBridgeMobile-1.5.0-windows-x64.msi) | Windows 10/11 x64 and a running, signed-in Codex desktop client |
-| Phone | [Universal Android APK](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.5.0/CodexBridgeMobile-1.5.0-android.apk) | Android 11+ with camera and current Android System WebView |
+| Computer | [Windows x64 installer](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-windows-x64.msi) | Windows 10/11 x64 and a running, signed-in Codex desktop client |
+| Phone | [Universal Android APK](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-android.apk) | Android 11+ with camera and current Android System WebView |
 | Browser | Optional HTTPS client served by the PC | Trust the public CA from your own workstation first |
 
-Check the [release hashes](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.5.0/SHA256SUMS.txt). The Windows installer is **unsigned**. The Android APK is signed with the project's release certificate. No local build tools, ADB or separate OpenAI API key are required for normal use. Codex account limits still apply.
+Check the [release hashes](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/SHA256SUMS.txt). The Windows installer is **unsigned**. The Android APK is signed with the project's release certificate. No local build tools, ADB or separate OpenAI API key are required for normal use. Codex account limits still apply.
 
-## New in 1.5.0
+## When the PC address changes
+
+On the same approved Windows adapter, network profile and subnet, Android checks its last verified address and looks for the paired workstation via DNS-SD. The Windows service follows DHCP. No new QR, certificate or APK is required for an address change. When discovery is unavailable, tap **Update LAN address** and enter the IPv4 shown on the Windows panel.
+
+**Upgrade from 1.4 or 1.5** · Save drafts, stop the Windows service and close the panel. Update the MSI and APK in place. In **Networks**, use **Allow in firewall** once to replace legacy single-address rules, then start the service. Keep the network selection unchanged. Do not uninstall the app or renew a valid certificate.
+
+## Features
 
 - **Find and continue work.** Filter unread, running or pending chats, search message text, jump to a turn, pin a chat, rename it on Windows or fork from a completed reply. Tap the status for task history.
 - **Work with results.** Preview images, PDF pages and text, open a file in another app or save a copy. Android can share photos, documents and text into an encrypted draft. Review the destination and send explicitly.
 - **Manage the queue.** Edit plain text without losing attachments, drag pending items into order, or withdraw one. Reload on conflicts. Automatic delivery checks and a device-scoped outbox reduce repeat submissions.
 - **Choose how to send.** Use the full-screen editor, quotes, saved prompts, draft history and configurable confirmation. The model picker uses the host's catalog. Model, effort and speed changes apply to future turns in an eligible idle chat. Fast may use additional credits. Stop and steer require access to the running turn.
 - **Answer without queuing.** Question cards keep form answers separate from regular chat. To opt in, match the Device ID in app settings with **Security → Manage direct replies** on Windows. A matching foreground ChatGPT form is required when Desktop owns the task. [Limits and setup](docs/installation.md#direct-replies)
-
-**Upgrading from 1.4.0** — Save drafts, stop the Windows service and close the panel. Update the MSI and APK together. The Android app uses the same public signer. Do not uninstall or regenerate certificates just to upgrade.
 
 ## Pair in four steps
 
@@ -60,7 +64,7 @@ These captures use the actual web interface with synthetic data. [Reproduce the 
 
 ## Before you deploy
 
-File access depends on the original Codex workspace and its permissions. A new chat may open on the PC when it receives its first task. A desktop approval prompt still needs a person at the computer. This release uses stored IPv4 addresses. When the selected endpoints change, renew the configuration and scan again.
+File access depends on the original Codex workspace and its permissions. A new chat may open on the PC when it receives its first task. A desktop approval prompt still needs a person at the computer. Changing approved networks, renewing a certificate or losing the Android installation key still requires enrollment. Browser pairing remains tied to its own origin.
 
 [Installation and recovery](docs/installation.md) · [Build and test](docs/build.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md)
 

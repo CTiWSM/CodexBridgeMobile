@@ -8,6 +8,10 @@ The custom license in the repository root covers the original project contributi
 | [DOMPurify](https://github.com/cure53/DOMPurify) | HTML sanitization | [Notice](web/dompurify/LICENSE) |
 | [markdown-it](https://github.com/markdown-it/markdown-it) | Markdown | [MIT](web/markdown-it/LICENSE) |
 | [KaTeX](https://github.com/KaTeX/KaTeX) | Math rendering and fonts | [MIT](web/katex/LICENSE) |
+| [python-zeroconf 0.154.1](https://pypi.org/project/zeroconf/0.154.1/#files) | Windows DNS-SD discovery | LGPL-2.1-or-later, COPYING in the Windows notices directory |
+| [ifaddr 0.2.0](https://pypi.org/project/ifaddr/0.2.0/#files) | Network interfaces | MIT, LICENSE.txt in the Windows notices directory |
+
+The upstream source distributions are linked above. The discovery libraries are used unmodified. The project license does not restrict modification of these libraries or reverse engineering for debugging those changes. To rebuild with a replacement version, install it into the isolated build environment and rerun the [Windows build](docs/build.md#windows).
 
 Windows binaries include a Python runtime, a PyInstaller bootloader and the runtime dependencies recorded in `requirements.lock`. See the notices directory inside the installed Windows package. The PyInstaller bootloader is used under the [PyInstaller bootloader exception](https://pyinstaller.org/en/stable/license.html). APK users can find Apache-2.0.txt in the assets directory. Build tools are acquired separately.
 

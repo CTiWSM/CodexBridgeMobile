@@ -47,7 +47,7 @@ The script supplies synthetic responses to both the ordinary web UI and a simula
 4. Inspect the complete Git tree and history, APK contents, frozen Python archive, extracted MSI payload, web assets and documentation for local paths, credentials, network names and personal information. Compare the Android signer with the prior public release.
 5. Publish only the intended packages, source archive and hashes. Keep release keys, raw test data and toolchains off GitHub.
 
-## 1.5.0 verification scope
+## Verification scope
 
 | English model picker | 中文模型设置 |
 |---|---|

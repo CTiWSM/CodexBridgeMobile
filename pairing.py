@@ -17,13 +17,17 @@ def invite(browser=None):
     entries=[[r['label'],r['address']+':'+str(PORT),r['kind']] for r in routes]
     token=secrets.token_urlsafe(32)
     names=[e[1] for e in entries]
-    if browser and browser not in names:raise ValueError('Unknown endpoint')
+    if browser and browser not in names and browser!=host.get('name','')+':'+str(PORT):raise ValueError('Unknown endpoint')
     withdraw()
     write('invite.dat',dict(digest=sha(token),epoch=login['epoch'],until=now()+300,
                             hosts=[browser] if browser else names,android=not browser,
                             approve=cfg.get('approve',True),pin=host['pin']))
     if browser:return 'https://'+browser+'/#'+token
-    return 'CBM1:'+json.dumps(dict(v=1,key=token,pin=host['pin'],routes=entries),
+    # Original host labels always derive the same device credentials. New addresses are only hints.
+    current={v.get('enrolled'):ip for ip,v in read('running.dat',{}).get('routes',{}).items()
+             if v.get('kind')=='lan' and ip!=v.get('enrolled')}
+    extra={'hints':[current.get(r['address'],'') if r['kind']=='lan' else '' for r in routes]} if current else {}
+    return 'CBM1:'+json.dumps(dict(v=1,key=token,pin=host['pin'],routes=entries,**extra),
                              ensure_ascii=False,separators=(',',':'))
 
 def valid_invite(host,token):

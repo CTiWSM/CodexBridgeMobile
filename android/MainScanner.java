@@ -65,7 +65,7 @@ final class MainScanner implements SurfaceHolder.Callback,Camera.PreviewCallback
                 LuminanceSource source=new PlanarYUVLuminanceSource(y,width,height,0,0,width,height,false);
                 String raw=new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).getText();
                 if(!raw.startsWith("CBM1:"))return;
-                Station candidate=new Station(raw,true);
+                Station candidate=new Station(raw,true).attach(app);
                 app.runOnUiThread(()->{
                     if(app.scanner!=this||!app.live)return;
                     close();app.home();

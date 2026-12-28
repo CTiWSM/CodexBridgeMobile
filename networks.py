@@ -53,12 +53,30 @@ def detect():
         except Exception:pass
     return candidates
 
+def lan_address(address,network):
+    try:
+        subnet=ip.IPv4Network(network)
+        value=ip.IPv4Address(address)
+        return (8<=subnet.prefixlen<=30 and any(subnet.subnet_of(block) for block in LAN)
+                and value in subnet and value not in (subnet.network_address,subnet.broadcast_address))
+    except (ValueError,TypeError):return False
+
 def active(saved,found):
+    """Keep the original pairing address. Follow DHCP only on a unique, approved physical subnet."""
     result={}
+    fields=('identity','kind','network','alias')
     for target in saved:
-        for net in found:
-            if all(net.get(k)==target.get(k) for k in ['identity','kind','address','network','alias']):
-                result[net['address']]=dict(net,label=target['label'])
+        if not all(target.get(k) for k in fields) or target['kind'] not in ('lan','tailscale'):continue
+        matches=[net for net in found if all(net.get(k)==target[k] for k in fields)]
+        fixed=[net for net in matches if net['address']==target['address']]
+        if len(fixed)==1:net=fixed[0]
+        elif (target['kind']=='lan' and len(matches)==1 and
+              sum(all(r.get(k)==target[k] for k in fields) for r in saved)==1 and
+              lan_address(target['address'],target['network']) and
+              lan_address(matches[0]['address'],target['network'])):net=matches[0]
+        else:continue
+        if sum(r['address']==net['address'] for r in found if r['kind']=='lan')>1:continue
+        result[net['address']]=dict(net,label=target['label'],enrolled=target['address'])
     return result
 
 def addresses():
@@ -66,4 +84,6 @@ def addresses():
 
 def still_bound(routes):
     adapters=psutil.net_if_addrs()
-    return all(any(x.address==a and x.family==socket.AF_INET for x in adapters.get(d['alias'],[])) for a,d in routes.items())
+    return all(any(x.address==a and x.family==socket.AF_INET and (d['kind']=='tailscale' or
+        x.netmask and str(ip.ip_interface(a+'/'+x.netmask).network)==d['network'])
+        for x in adapters.get(d['alias'],[])) for a,d in routes.items())

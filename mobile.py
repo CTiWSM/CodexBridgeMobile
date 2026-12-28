@@ -14,6 +14,7 @@ from biometric import Fingerprints,Denied
 from library import Library,snapshot
 from mobile_files import CHUNK
 from networks import addresses,still_bound
+import discovery
 from pairing import Broker,valid_invite
 from reading import MessageSearch
 from watch_mobile import Signals,shared_reader
@@ -67,7 +68,7 @@ class Site:
     def hosts(self,ip):
         if self.routes[ip]['kind']=='tailscale':return {ip+':'+str(PORT)}
         permitted={self.host['name']}
-        if ip in self.host['addresses']:permitted.add(ip)
+        if ip in self.host['addresses'] and self.routes[ip].get('enrolled',ip)==ip:permitted.add(ip)
         return {h+':'+str(PORT) for h in permitted}
     def limit(self,client):
         t=time.monotonic()
@@ -95,7 +96,15 @@ class Site:
         host=r.headers.get('host','').lower()
         path=r.path_params['path']
         local=r.scope['server'][0];peer=r.client.host
-        if r.scope['scheme']!='https' or local not in self.routes or host not in self.hosts(local):return issue('HOST',403)
+        if r.scope['scheme']!='https' or local not in self.routes:return issue('HOST',403)
+        route=self.routes[local]
+        hint=r.headers.get('x-bridge-route')
+        if hint is not None:
+            # Check the actual authority and receiving interface before mapping the immutable pairing label.
+            if (r.method!='POST' or route['kind']!='lan' or host!=local+':'+str(PORT)
+                or route.get('enrolled') not in self.host['addresses']
+                or hint!=discovery.tag(self.host['pin'],discovery.enrolled(route))):return issue('ROUTE',403)
+        elif host not in self.hosts(local):return issue('HOST',403)
         if ipaddress.ip_address(peer) not in ipaddress.ip_network(self.routes[local]['network']):return issue('LAN',403)
         if not self.limit(peer):return issue('RATE',429)
         if r.method in ('GET','HEAD'):
@@ -111,6 +120,10 @@ class Site:
             or r.headers.get('sec-fetch-site','same-origin')!='same-origin'
             or r.headers.get('content-type','').split(';')[0]!=('application/octet-stream' if chunk else 'application/json')):return issue('ORIGIN',403)
         device=r.cookies.get(COOKIE,'')
+        if hint is not None:
+            host=discovery.enrolled(route)
+            rec=read('devices.dat',{}).get(sha(device))
+            if rec and (not rec.get('androidId') or rec.get('host')!=host):return issue('ROUTE',403)
         session=r.headers.get('x-session','')
         if chunk:
             if not await asyncio.to_thread(self.gate.authorize,host,device,session,True):return issue('LOCKED',401)
@@ -138,14 +151,20 @@ class Site:
         device=r.cookies.get(COOKIE,'');pair=data.get('pair','')
         if path=='api/identify':
             ticket=valid_invite(host,pair)
+            if hint and ticket and not ticket['android']:return issue('ROUTE',403)
             mode='pair' if ticket else await asyncio.to_thread(self.gate.mode,host,device,pair)
+            if hint and mode=='paired':
+                with contextlib.suppress(Exception):await asyncio.to_thread(discovery.remember,route,peer,sha(device))
             if mode=='pair':self.metric('pair',local)
             profile=await asyncio.to_thread(self.fingerprints.profile,host,device) if mode=='paired' else 'none'
             if ticket and ticket['android']:profile='eligible'
-            return JSONResponse({'mode':mode,'biometric':profile,'approve':bool(ticket and ticket['approve'])})
+            return JSONResponse({'mode':mode,'biometric':profile,'approve':bool(ticket and ticket['approve']),
+                                 **({'route':hint} if hint else {})})
         if path=='api/login':
             if set(data)-{'pair','password','proofs'}:return issue('INVALID')
-            if valid_invite(host,pair):
+            ticket=valid_invite(host,pair)
+            if hint and ticket and not ticket['android']:return issue('ROUTE',403)
+            if ticket:
                 code,session,created=await self.broker.join(host,pair,device,data.get('proofs'),data.get('password',''),peer)
             else:
                 code,session,created=await asyncio.to_thread(self.gate.login,host,device,pair,data.get('password',''))
@@ -204,7 +223,7 @@ class Site:
             reader=shared_reader(host,device)
             result=await asyncio.to_thread(inbox.view,reader) if inbox else snapshot()
             if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
-            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.5.0',
+            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.6.0',
                 'deviceLabel':reader[-8:] if reader.startswith('phone-') else None,
                 'directReply':device_allowed(reader),'label':self.routes[local].get('label','LAN')})
         if path=='api/notices/setup' and set(data)=={'on'}:
@@ -357,6 +376,7 @@ def runtime():
     if not guard or ctypes.get_last_error()==183:return
     if not read('login.dat') or not read('host.dat') or not read('networks.dat'):return
     (HOME/'stop').unlink(missing_ok=True)
+    watches={}
     while not (HOME/'stop').exists():
         routes=bindings()
         if not routes:
@@ -366,6 +386,7 @@ def runtime():
                 time.sleep(1)
             continue
         site=Site(routes)
+        site.signals.watches=watches
         sockets=[]
         try:
             groups={}
@@ -397,12 +418,16 @@ def runtime():
                         if active.desktop.serial.acquire(blocking=False):
                             try:active.desktop.release()
                             finally:active.desktop.serial.release()
-                    if elapsed%55==0:
+                    if elapsed%30==0:
                         if bindings()!=current:return end()
             threading.Thread(target=watcher,daemon=True).start()
+            threading.Thread(target=discovery.advertise,args=(routes,site.host,stopped),daemon=True).start()
             write('running.dat',dict(pid=os.getpid(),routes=routes,stamp=now(),state='listening'))
             try:asyncio.run(serve_all(instances))
             finally:stopped.set()
+        except OSError as error:
+            # The physical interface may have changed between discovery and bind.
+            if getattr(error,'winerror',None) not in (10049,10050,10051):raise
         finally:
             for listener in sockets:listener.close()
             site.desktop.close()

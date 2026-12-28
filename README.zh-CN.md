@@ -12,25 +12,29 @@
 
 本项目由社区独立维护，与 OpenAI、Microsoft 和 Tailscale 无隶属关系。使用了实验性的 Codex app-server 接口。使用和分发前请阅读[自定义许可协议](LICENSE)。
 
-## 下载 v1.5.0
+## 下载 v1.6.0
 
 | 设备 | 安装包 | 使用条件 |
 | --- | --- | --- |
-| 电脑 | [Windows x64 安装程序](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.5.0/CodexBridgeMobile-1.5.0-windows-x64.msi) | Windows 10/11 x64，Codex 桌面客户端已启动并登录 |
-| 手机 | [Android 通用安装包](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.5.0/CodexBridgeMobile-1.5.0-android.apk) | Android 11 及以上、相机和更新后的系统 WebView |
+| 电脑 | [Windows x64 安装程序](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-windows-x64.msi) | Windows 10/11 x64，Codex 桌面客户端已启动并登录 |
+| 手机 | [Android 通用安装包](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-android.apk) | Android 11 及以上、相机和更新后的系统 WebView |
 | 浏览器 | 使用电脑提供的 HTTPS 网页 | 可选，需单独信任自己电脑导出的公共 CA |
 
-请先核对[文件校验值](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.5.0/SHA256SUMS.txt)。Windows 安装包**未签名**，Android 安装包使用项目独立的发布证书签名。正常使用无需自行安装 Python、配置开发环境、开启 USB 调试或提供额外的 OpenAI API 密钥。原有 Codex 账号的用量限制仍然生效。
+请先核对[文件校验值](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/SHA256SUMS.txt)。Windows 安装包**未签名**，Android 安装包使用项目独立的发布证书签名。正常使用无需自行安装 Python、配置开发环境、开启 USB 调试或提供额外的 OpenAI API 密钥。原有 Codex 账号的用量限制仍然生效。
 
-## 1.5.0 新功能
+## 电脑的局域网地址变了怎么办
+
+只要获准的网卡、Windows 网络配置和子网不变，Windows 服务会自动跟随新地址。Android 先检查已验证的地址，再通过 DNS-SD 查找原工作站。无需重新扫码、换证或重打 APK。如果路由器限制多播，请点手机上的「更新局域网地址」，填写 Windows 面板显示的当前 IPv4。
+
+**从 1.4 或 1.5 升级**　保存草稿，停止 Windows 服务并关闭面板。原位覆盖安装 MSI 和 APK。在「网络」中点一次「放行防火墙」，将旧的单地址规则更新为所选子网规则，然后启动服务。保留原网络选择，无需卸载或换证。
+
+## 主要功能
 
 - **快速找回上下文**。按最近回复排序，筛选未读、执行中和待回答，搜索消息并定位原文。可以置顶、同步重命名，或从已完成的回复创建分支。点顶部状态查看任务记录。
 - **在手机上查看结果**。预览图片、PDF 和文本，保存原件或交给其他应用。可从 Android 系统分享文字、照片和文件到加密草稿，确认目标对话后再发送。
 - **管理原生队列**。编辑排队文字并保留附件，拖动排序或撤回。队列发生变化时先核对。投递跟踪和加密发件箱用于避免断线后重复提交。
 - **更方便的编辑与发送**。全屏编辑、引用、常用提示词、历史草稿和可选的发送确认。模型、推理强度和速度来自当前工作站，修改影响可写空闲对话的后续任务。Fast 可能消耗更多额度。停止和追加需要当前连接拥有任务执行权。
 - **直接回答异步提问**。普通消息与问答分开处理。如需开启，请在 Windows「安全 → 管理原弹窗直答」核对手机设置里的设备编号。桌面端持有执行权时，对应 ChatGPT 原弹窗需位于前台。[配置和限制](docs/installation.md#direct-replies)
-
-**从 1.4.0 升级**　先保存草稿，停止 Windows 服务并关闭面板，再配套更新 MSI 和 APK。公开版 APK 保留相同签名。正常升级不需要卸载或重新签发证书。
 
 ## 首次连接
 
@@ -58,7 +62,7 @@
 
 > **授权范围**　已配对且通过登录的设备可以检索未归档主对话，自行纳入并下达任务。移除对话会保留电脑原件，无法阻止已经配对的设备再次纳入。手机丢失时，请立即在 Windows「安全」中撤销配对。
 
-普通文件能否读取取决于原项目的权限。首次派发任务可能在 Windows 上打开对应的对话页。电脑端的批准请求仍需本人处理。更换电脑网络地址后需要更新配置并重新配对。
+普通文件能否读取取决于原项目的权限。首次派发任务可能在 Windows 上打开对应的对话页。电脑端的批准请求仍需本人处理。改选授权网络、更换证书或丢失手机安装密钥仍需重新配对。浏览器配对仍按来源区分。
 
 [安装与恢复](docs/installation.md) · [构建和测试](docs/build.md) · [版本记录](CHANGELOG.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
 

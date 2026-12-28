@@ -68,13 +68,12 @@ final class MainOutputs {
         String error="failed";
         try{
             MainShareProvider.clean(app);
-            String origin="https://"+host;
             c=app.station.connection(host,"output");
             if(!current.equals(id)||closed)return;
             live=c;
             c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setDoOutput(true);c.setRequestMethod("POST");
             c.setConnectTimeout(10000);c.setReadTimeout(45000);
-            c.setRequestProperty("Origin",origin);c.setRequestProperty("Content-Type","application/json");
+            c.setRequestProperty("Content-Type","application/json");
             c.setRequestProperty("Accept-Encoding","identity");c.setRequestProperty("X-Mobile","1");
             c.setRequestProperty("Cookie","__Host-CBMobile="+app.station.device(host));
             c.setRequestProperty("X-Session",session);
@@ -115,6 +114,7 @@ final class MainOutputs {
             File result=file;
             app.runOnUiThread(()->deliver(id,result,action));
         }catch(Exception e){
+            if(e instanceof IOException&&c!=null&&app.station!=null)app.station.failed(host,c);
             String message=error;
             app.runOnUiThread(()->{if(current.equals(id)){current="";post(id,message,0,0);}});
         }finally{

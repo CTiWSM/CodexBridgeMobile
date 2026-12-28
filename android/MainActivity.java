@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     MainBack navigation;
     String pendingJump="";
     boolean autoOnce;
+    int discoveryRetries;
     SharedPreferences prefs(){return getSharedPreferences("community-state",MODE_PRIVATE);}
     void handleNotice(Intent intent){
         if(!MainAlerts.OPEN.equals(intent.getAction()))return;
@@ -79,7 +80,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         language=getSharedPreferences(Station.PREF,0).getString("lang","auto");
-        try{station=new Station(getSharedPreferences(Station.PREF,0).getString("routes",null),false);}catch(Exception ignored){}
+        try{station=new Station(getSharedPreferences(Station.PREF,0).getString("routes",null),false).attach(this);}catch(Exception ignored){}
         WebView.setWebContentsDebuggingEnabled(false);
         getWindow().setDecorFitsSystemWindows(false);
         frame=new FrameLayout(this);frame.setBackgroundColor(PAPER);
@@ -159,6 +160,31 @@ public final class MainActivity extends Activity {
         if(id==13&&grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED)scan();
         else if(id==13)show(t("Camera access is needed to scan your PC code.","需要相机权限才能扫描电脑配对码。"));
     }
+    void editEndpoint(Station config,int i){
+        autoOnce=false;main.removeCallbacks(tick);
+        EditText entry=new EditText(this);
+        entry.setSingleLine(true);entry.setHint("192.168.1.20");
+        entry.setText(config.display(config.hosts[i]).split(":")[0]);entry.selectAll();
+        new AlertDialog.Builder(this).setTitle(config.names[i])
+          .setMessage(t("Enter the current LAN IPv4 from the Windows panel. The certificate and pairing must match.",
+              "输入 Windows 面板显示的当前局域网 IPv4 地址。证书和配对验证通过后才会保存。"))
+          .setView(entry).setOnCancelListener(d->home())
+          .setNegativeButton(t("Cancel","取消"),(d,w)->home())
+          .setPositiveButton(t("Verify","验证地址"),(d,w)->{
+              String ip=entry.getText().toString().trim();
+              if(MainDiscovery.wifi(this,ip)==null){show(t("Use an IPv4 on this Wi-Fi.","请输入当前 Wi-Fi 网段内的 IPv4。"));home();return;}
+              int version=++epoch;
+              pool.execute(()->{
+                  boolean ok=false;
+                  try{ok=config.locate(config.hosts[i],ip);}catch(Exception ignored){}
+                  final boolean accepted=ok;
+                  runOnUiThread(()->{
+                      if(!live||phase!=0||version!=epoch||station!=config)return;
+                      show(accepted?t("Verified","地址已验证"):t("Verification failed. No change.","验证失败，未更改地址。"));home();
+                  });
+              });
+          }).show();
+    }
     void home(){
         navigation.enable(false);
         if(scanner!=null){scanner.close();scanner=null;}
@@ -210,11 +236,15 @@ public final class MainActivity extends Activity {
                 TextView desc=text(config.hosts[i],12,SUB,false);add(center,desc,4);
                 row.addView(center,new LinearLayout.LayoutParams(0,-2,1));
                 TextView status=text("…",13,GREEN,true);row.addView(status);add(content,row,i==0?3:12);
+                if(!config.vpn[i]){
+                    TextView change=text(t("Update LAN address","更新局域网地址"),13,GREEN,true);
+                    change.setMinHeight(dp(38));change.setOnClickListener(v->editEndpoint(config,index));add(content,change,0);
+                }
                 if(!live)continue;
                 pool.execute(()->{
                     long start=SystemClock.elapsedRealtime();boolean good=false;String result;
                     try{
-                        good=config.call(config.hosts[index],"identify","","{}",null,true).getInt("code")==200;
+                        good=config.locate(config.hosts[index],null);
                         result=good?(SystemClock.elapsedRealtime()-start)+" ms":t("Unavailable","不可用");
                     }catch(javax.net.ssl.SSLException e){result=t("Check certificate","证书不匹配");}
                     catch(Exception e){result=t("Offline","未连接");}
@@ -222,9 +252,10 @@ public final class MainActivity extends Activity {
                     runOnUiThread(()->{
                         if(cycle!=epoch||isDestroyed())return;
                         choices[index]=ok;if(ok)available[0]++;
+                        if(ok)desc.setText(config.display(config.hosts[index]));
                         status.setText(display);status.setTextColor(ok?GREEN:SUB);
                         if(ok)row.setBackground(box(Color.WHITE,19,0xff95cdbc));
-                        row.setOnClickListener(v->{if(ok)open(index);else if(config.vpn[index])vpn();else home();});
+                        row.setOnClickListener(v->{if(ok)open(index);else if(config.vpn[index])vpn();else editEndpoint(config,index);});
                         if(--pending[0]==0){
                             summary.setText(available[0]+t(" of "+config.hosts.length+" online"," / "+config.hosts.length+" 条线路可用"));
                             if(live&&autoOnce&&available[0]>0&&!config.pending()){
@@ -233,7 +264,8 @@ public final class MainActivity extends Activity {
                                 for(boolean vpnRoute:new boolean[]{false,true})for(int n=0;n<choices.length;n++)
                                     if(choices[n]&&config.vpn[n]==vpnRoute){open(n);return;}
                             }
-                            if(live)main.postDelayed(tick,20000);
+                            if(available[0]>0)discoveryRetries=0;
+                            if(live)main.postDelayed(tick,available[0]==0&&autoOnce&&discoveryRetries++<2?3000:20000);
                         }
                     });
                 });
@@ -247,11 +279,11 @@ public final class MainActivity extends Activity {
                 .setMessage(t("Use Revoke on the PC to invalidate device access.","如需撤销设备权限，请在电脑端点撤销。"))
                 .setNegativeButton(t("Cancel","取消"),null).setPositiveButton(t("Forget","忘记"),(d,w)->{
                     stopService(new Intent(this,MainAlerts.class));prefs().edit().clear().apply();pendingJump="";
-                    getSharedPreferences(Station.PREF,0).edit().remove("routes").apply();station=null;home();
+                    station.forget(this);station=null;home();
                 }).show());
             add(content,forget,6);
         }
-        add(content,text(t("Private connection   ·   Windows & Android   ·   1.5.0","私有连接    ·    Windows 与 Android    ·    1.5.0"),12,SUB,false),15);
+        add(content,text(t("Private connection   ·   Windows & Android   ·   1.6.0","私有连接    ·    Windows 与 Android    ·    1.6.0"),12,SUB,false),15);
         body(sc);
     }
     void vpn(){
@@ -296,7 +328,7 @@ public final class MainActivity extends Activity {
             options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             options.setCacheMode(WebSettings.LOAD_NO_CACHE);options.setGeolocationEnabled(false);
             options.setJavaScriptCanOpenWindowsAutomatically(false);
-            options.setUserAgentString(options.getUserAgentString()+" BridgeMobileNative/1.5.0 CBMLang/" +language);
+            options.setUserAgentString(options.getUserAgentString()+" BridgeMobileNative/1.6.0 CBMLang/" +language);
             picker=new MainPicker(this,view,host);view.setWebChromeClient(picker);
             options.setDomStorageEnabled(true);options.setJavaScriptEnabled(true);
             options.setSaveFormData(false);

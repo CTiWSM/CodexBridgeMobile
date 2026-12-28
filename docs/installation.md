@@ -1,6 +1,6 @@
 # Install and recover / 安装与恢复
 
-[English](#windows-and-android) · [简体中文](#中文指南) · [Release files](https://github.com/CTiWSM/CodexBridgeMobile/releases/tag/v1.5.0)
+[English](#windows-and-android) · [简体中文](#中文指南) · [Release files](https://github.com/CTiWSM/CodexBridgeMobile/releases/tag/v1.6.0)
 
 ## Windows and Android
 
@@ -9,18 +9,18 @@
 Download the Windows MSI, Android APK and SHA256SUMS.txt from the same release. From the download directory run the following in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.5.0-windows-x64.msi
-Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.5.0-android.apk
+Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.6.0-windows-x64.msi
+Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.6.0-android.apk
 ```
 
-Compare the full values. A checksum checks downloaded bytes. The Windows installer does not have an Authenticode signature. If you cannot verify its source, stop. If you have Android SDK tools, use `apksigner verify --print-certs` to verify the APK. The v1.5.0 release signer certificate SHA-256 is `f18b936baa7124b488380d5b4260de89163f54a56da42463155ad7430dfc7924`.
+Compare the full values. A checksum checks downloaded bytes. The Windows installer does not have an Authenticode signature. If you cannot verify its source, stop. If you have Android SDK tools, use `apksigner verify --print-certs` to verify the APK. The v1.6.0 release signer certificate SHA-256 is `f18b936baa7124b488380d5b4260de89163f54a56da42463155ad7430dfc7924`.
 
 ### Configure the PC
 
 1. Install on Windows 10/11 x64 with the account that runs Codex. Open the Codex desktop client, sign in and open an existing local project.
 2. Launch **Codex Bridge Mobile** in the Start menu. Select a language in the upper right. Set a password with 12–128 characters and at least five distinct characters. Do not reuse another account password.
 3. In **Networks** click **Refresh**. Select the rows for up to six local addresses. On LAN the phone and PC must share a reachable IPv4 subnet. Selecting a Tailscale row authorizes that specific Android peer's virtual address. Where multiple Tailscale peers share one PC address, select one.
-4. Click **Save & start**. Saving creates new certificate material and invalidates old pairings. **Allow in firewall** requests Windows elevation for inbound TCP 18463 for the installed program and selected interfaces. Use this button rather than creating a general Python or all-ports rule.
+4. Click **Save & start**. First setup creates a certificate. Changing the approved route set or explicitly renewing the certificate resets pairings. **Allow in firewall** requests Windows elevation for inbound TCP 18463 for the installed program and selected interfaces. Use this button rather than creating a general Python or all-ports rule.
 5. Return to **Connect**. Wait for the relevant addresses to appear. Optionally select **Start service when I sign in** under Security. A signed-in Windows session, a running Codex client and a PC that stays awake are necessary.
 
 ### Pair the app
@@ -41,7 +41,9 @@ Install [Tailscale](https://tailscale.com/download) on both devices and join the
 
 ### Maintenance
 
-- **Address or certificate change** · Select the updated routes, save, refresh firewall rules, replace any old browser CA and pair again. The workstation certificate is valid for 365 days. The service does not migrate to an unknown network automatically.
+- **Upgrading from 1.4/1.5** · Stop the Windows service, close the panel and update both installers in place. Run **Networks → Allow in firewall** once and start the service. Leave the selection unchanged, especially if some routes are offline.
+- **New LAN address** · On the same approved physical interface, profile and subnet, Android validates the new address automatically. If multicast is filtered, select **Update LAN address** on the phone, type the Windows panel's IPv4 and verify. Active logins may need unlocking again. No QR, APK rebuild or certificate change is needed.
+- **New network or certificate** · Changing the approved route selection or renewing the 365-day certificate resets all pairings. Back up first. Update the rules and the optional browser CA, then enroll again. Browser access still depends on the exact origin and, after an address change, local name resolution.
 - **No routes** · Check Wi-Fi, PC sleep, subnet reachability and client isolation. A VPN address change or re-registration requires a fresh selection. The PC must be reachable from the actual phone network.
 - **No projects** · Open a project in Windows Codex. Reload the directory. Only existing local directories are eligible.
 - **Waiting task** · Open the original conversation on Windows. Check for an outstanding approval or a prior turn. If delivery is uncertain, check the original history and queue before using **Review uncertain submissions**. That action never resends anything.
@@ -53,10 +55,11 @@ Install [Tailscale](https://tailscale.com/download) on both devices and join the
 1. 从同一版本页面下载 MSI、APK 和校验文件。用上方 PowerShell 命令比对完整 SHA-256。MSI 未签名，无法确认来源时请停止安装。
 2. 使用运行 Codex 的 Windows 账户安装 MSI。启动并登录 Codex，打开一个本机项目。从开始菜单打开 Codex Bridge Mobile，在右上角选择中文。设置 12 至 128 个字符的独立密码，至少使用 5 种不同字符。
 3. 进入「网络」，刷新并选择最多六个不同的本机地址。家庭局域网要允许手机与电脑互访。可选的 Tailscale 要求两个设备已在同一私有网络，电脑端只选择指定的一个 Android 对端。
-4. 点击「保存并启动」和「放行防火墙」。管理员确认仅用于本程序在指定网卡和地址上的 TCP 18463 入站规则。不要放行整个 Python 或向公网映射此端口。需要登录 Windows 后自动启动服务时，在「安全」中启用。
+4. 点击「保存并启动」和「放行防火墙」。管理员确认仅用于本程序在指定网卡和所选局域网子网或单一 Tailscale 对端上的 TCP 18463 入站规则。不要放行整个 Python 或向公网映射此端口。需要登录 Windows 后自动启动服务时，在「安全」中启用。
 5. 安装 Android APK，打开 Bridge Mobile，扫描电脑上的 Android 配对码，核对证书指纹。选择可用线路，输入连接密码，默认还需在 90 秒内由电脑确认。配对码限一次使用，5 分钟过期。登录后可启用指纹。选择新 VPN 可能断开同一用户的其他 VPN。
 6. 使用浏览器时单独导出公共 CA，经可信渠道传到自己控制的设备。核对并信任该证书后，扫描对应地址的浏览器二维码。不要忽略证书警告。不同来源分别配对，Android App 无需导入系统 CA。
-7. 更换地址或证书到期后，重新选择网络、保存、更新防火墙并重新扫码。电脑端证书有效期为 365 天。更新配置后请替换浏览器使用的旧 CA。
+7. 从 1.4 或 1.5 升级时，停止 Windows 服务、关闭面板，原位更新两端，点一次「网络 → 放行防火墙」再启动服务。不要改选网络。同一已批准网卡、网络配置及子网内的 DHCP 换址无需换证、扫码或重打包。未自动发现时，在手机点「更新局域网地址」，填写电脑面板上的 IPv4 并验证。服务重新绑定时可能需要再次解锁。
+   改选授权网络或轮换 365 天有效期的证书会撤销全部配对。请备份、更新规则和浏览器使用的公共 CA，再重新登记。浏览器仍按来源单独配对。
 8. 遇到投递状态不明，先在 Windows 原对话确认是否已收到，再使用「核对投递」。更新程序前先停服务并关闭面板。卸载前先撤销配对、关闭自启动、移除防火墙规则、停止服务，再卸载程序。附件和数据默认保留在 `%LOCALAPPDATA%\CodexBridgeMobileCommunity`。
 
 ## Direct replies

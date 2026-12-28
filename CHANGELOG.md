@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Windows follows a DHCP lease change on an approved physical profile and subnet. Android discovers the same pinned workstation or accepts a verified manual address.
+- Preserved original QR route labels, device keys, fingerprints and expiry. Tailscale stays pinned to the configured node and virtual address.
+- Upgrade both packages in place and run **Allow in firewall** once. LAN rules apply to the selected adapter, program, private subnet and TCP 18463. The optional browser uses its own origin.
+
 ## 1.5.0
 
 - Added reply sorting, status filters, search, pins, rename, forks and task receipts.

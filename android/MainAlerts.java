@@ -99,7 +99,6 @@ public final class MainAlerts extends Service {
         out.apply();
     }
     private JSONObject poll(Station station,String host,String ticket,String known,int generation)throws Exception{
-        String origin="https://"+host;
         HttpsURLConnection c=station.connection(host,"notices/poll");
         current=c;
         try{
@@ -107,7 +106,7 @@ public final class MainAlerts extends Service {
             c.setInstanceFollowRedirects(false);c.setDoOutput(true);c.setUseCaches(false);
             c.setConnectTimeout(4800);c.setReadTimeout(65000);
             c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");
-            c.setRequestProperty("Origin",origin);c.setRequestProperty("X-Mobile","1");
+            c.setRequestProperty("X-Mobile","1");
             c.setRequestProperty("X-Notice",ticket);c.setRequestProperty("X-Known",known);
             c.setRequestProperty("Cookie","__Host-CBMobile="+station.device(host));
             c.setFixedLengthStreamingMode(2);
@@ -119,11 +118,12 @@ public final class MainAlerts extends Service {
                 while((n=in.read(buf))!=-1){if(out.size()+n>524288)throw new IOException();out.write(buf,0,n);}
                 return new JSONObject(out.toString("UTF-8"));
             }
-        }finally{if(current==c)current=null;c.disconnect();}
+        }catch(IOException e){station.failed(host,c);throw e;}
+        finally{if(current==c)current=null;c.disconnect();}
     }
     private void monitor(String ticket,int route,int gen,int startId){
         Station station;
-        try{station=new Station(getSharedPreferences(Station.PREF,0).getString("routes",null),false);}
+        try{station=new Station(getSharedPreferences(Station.PREF,0).getString("routes",null),false).attach(this);}
         catch(Exception ex){stopSelf(startId);return;}
         String[] hosts=station.hosts;
         String known="",label="";int failures=0;
