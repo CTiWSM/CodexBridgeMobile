@@ -28,20 +28,31 @@ public final class MainShareProvider extends ContentProvider {
             if(d.list()!=null&&d.list().length==0)d.delete();
         }
     }
-    static Uri uri(File f){
-        return new Uri.Builder().scheme("content").authority(AUTH).appendPath(f.getParentFile().getName()).appendPath(f.getName()).build();
+    // The URI is not a path. Keep it ASCII-only even when a viewer normalizes
+    // percent escapes, fragments, Unicode or spaces before opening the stream.
+    static String resource(File file){
+        String name=file.getName();
+        String ext=name.substring(name.lastIndexOf('.')+1);
+        return "file"+(ext.matches("[a-zA-Z0-9]{1,14}")?"."+ext.toLowerCase(Locale.ROOT):"");
+    }
+    static Uri uri(File file){
+        return new Uri.Builder().scheme("content").authority(AUTH)
+           .appendPath(file.getParentFile().getName()).appendPath(resource(file)).build();
     }
     private File resolve(Uri u){
         List<String> bits=u.getPathSegments();
         if(!AUTH.equals(u.getAuthority())||bits.size()!=2||!bits.get(0).matches("[a-f0-9-]{36}"))throw new SecurityException();
-        String name=bits.get(1);
-        if(name.startsWith(".")||name.contains("/")||name.contains("\\"))throw new SecurityException();
-        File dir=new File(root(getContext()),bits.get(0)),file=new File(dir,name);
         try{
-            if(!file.isFile()||!file.getCanonicalFile().equals(file.getAbsoluteFile())||
+            File base=root(getContext()).getCanonicalFile();
+            File dir=new File(base,bits.get(0));
+            if(!dir.getCanonicalFile().equals(dir))throw new SecurityException();
+            File[] candidates=dir.listFiles();
+            if(candidates==null||candidates.length!=1)throw new SecurityException();
+            File file=candidates[0];
+            if(!resource(file).equals(bits.get(1))||!file.isFile()||!file.getCanonicalFile().equals(file)||
                 System.currentTimeMillis()-file.lastModified()>MAX_AGE)throw new SecurityException();
+            return file;
         }catch(IOException ex){throw new SecurityException();}
-        return file;
     }
     static String mime(String name){
         String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
@@ -53,7 +64,10 @@ public final class MainShareProvider extends ContentProvider {
             case "doc":return "application/msword";
             case "xls":return "application/vnd.ms-excel";
             case "ppt":return "application/vnd.ms-powerpoint";
-            case "html":case "htm":case "svg":case "xml":case "py":case "ps1":case "bat":case "js":case "md":return "text/plain";
+            case "html":case "htm":return "text/html";
+            case "csv":return "text/csv";
+            case "md":return "text/markdown";
+            case "svg":case "xml":case "py":case "ps1":case "bat":case "js":return "text/plain";
             default:
                 String found=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                 return found==null?"application/octet-stream":found;

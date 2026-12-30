@@ -1,0 +1,27 @@
+.answer .formula{white-space:normal;overflow-wrap:normal;word-break:normal}
+.answer .formula:not(.blockFormula){display:inline-block;vertical-align:middle;max-width:100%;overflow-x:auto;padding:2px 0}
+.answer .blockFormula{display:block;max-width:100%;margin:12px 0;overflow-x:auto;overscroll-behavior-x:contain;padding:5px 1px}
+.answer .formula .katex{font-size:1.07em;color:inherit}
+.answer .formula .katex-display{display:block;width:max-content;min-width:100%;overflow:visible;margin:0}
+.answer .formulaRaw{font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.copyBar,#savedActions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.copyBar{border-top:1px solid var(--line);padding:0 9px;background:var(--page)}
+.copyBar small,#savedActions span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.copyBar small{font-size:12px;color:var(--quiet)}
+.copyBar button,#savedActions button{min-height:39px;white-space:nowrap;padding:0 6px;font-size:13px;color:var(--accent);font-weight:600}
+#savedActions button{color:inherit;text-decoration:underline}
+#savedActions span{font-size:12px}
+#savedActions[hidden],.copyBar[hidden],#downloadsButton[hidden],#downloadsSettings[hidden]{display:none!important}
+.savedCard strong{overflow-wrap:anywhere}
+.savedCard .savedRowActions button{color:var(--accent);padding:0 8px;font-size:14px}
+#drawer .drawerLine{gap:5px}
+#drawer .drawerLine button{padding:0 7px;white-space:nowrap}
+#countThreads{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outputIssue button{color:var(--accent);margin-left:8px}
+@media(max-width:365px){#drawer .drawerLine button{padding:0 4px;font-size:13px}}
+
+
+.savedCard{margin-bottom:12px;padding:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.savedCard .studioText{margin:3px 0}
+.savedRowActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.savedRowActions button:last-child{margin-left:auto}

@@ -104,6 +104,7 @@ async function loadPersonal(data){
   }
  }catch{stateLabel(L("本机存储不可用"))}
  if(storageOK)await loadBox(gen);
+ if(storageOK&&gen===epoch)await loadDownloads();
  if(modern&&currentSettings.alerts&&currentSettings.allowed&&!currentSettings.active){
   void notices(true,false).catch(()=>{});
  }
@@ -195,7 +196,7 @@ function openState(id,skip){
  fileGuard();writeLocal();
 }
 function suspendDesk(){
- saveCurrent();clearBoxSession();clearActions();clearTimeout(positionTimer);clearTimeout(savingTimer);
+ saveCurrent();resetDownloads();clearBoxSession();clearActions();clearTimeout(positionTimer);clearTimeout(savingTimer);
  ++versionOfSave;storage=null;scope='';storageOK=false;requestedThread='';
  activeFilter='全部';resetHistory();clearLookup();
  for(const id of ['chatID','filesNeeded','draftState','settingsInfo','problemBar','lookupHint'])$(id).textContent='';
@@ -416,7 +417,7 @@ function showPrefs(){
  if(!session||posting||$('prefs').open)return;
  const item=threads.find(t=>t.id===selected);
  $('netDetails').textContent=$('route').textContent;
- $('version').textContent=(modern?'Android 1.6.0':L("浏览器"))+' · Windows 1.6.0';
+ $('version').textContent=(modern?'Android 1.7.0':L("浏览器"))+' · Windows 1.7.0';
  $('syncAt').textContent=offline?L("同步中断"):syncTime?new Date(syncTime).toLocaleTimeString('zh-CN'):L("待同步");
  $('contextActions').hidden=true;
  $('confirmStyle').value=storage?.confirm||'smart';

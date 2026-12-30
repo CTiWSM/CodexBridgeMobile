@@ -12,17 +12,29 @@ const viewer=$('viewer'),stage=$('viewStage'),photo=$('viewPicture');
 const proxyApp=nativeApp&&location.origin==='https://appassets.androidplatform.net';
 const imageHints={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',avif:'image/avif'};
 function outputRequest(f,mode,signal,page=0){
+ if(f.queueItem){
+  if(!['thumb','view'].includes(mode))throw Error('DENIED');
+  return bridgeRequest('/api/output',{method:'POST',headers:{'Content-Type':'application/json','X-Mobile':'1','X-Session':session},
+   credentials:'same-origin',cache:'no-store',redirect:'error',signal,
+   body:JSON.stringify({id:f.thread,queueItem:f.queueItem,attachment:f.attachment,revision:f.revision,mode})});
+ }
  return bridgeRequest('/api/output',{method:'POST',headers:{'Content-Type':'application/json','X-Mobile':'1','X-Session':session},
   credentials:'same-origin',cache:'no-store',redirect:'error',signal,body:JSON.stringify({id:f.thread,key:f.key,mode,page})});
 }
-async function checked(f,mode,signal,page=0){
+async function checked(f,mode,signal,page=0,renewed=false){
  const gen=epoch;
  if(!session||selected!==f.thread)throw new Error('STALE');
  const response=await outputRequest(f,mode,signal,page);
  if(gen!==epoch||f.thread!==selected)throw new Error('STALE');
  if(response.status===401){lock(false);throw new Error('STALE')}
  if(!response.ok){
-  const err=await response.json().catch(()=>({}));throw new Error(err.error||'SERVICE');
+   const err=await response.json().catch(()=>({}));
+   if(!renewed&&!f.queueItem&&err.error==='OUTPUT_EXPIRED'){
+    await rebindFile(f);
+    if(signal?.aborted||gen!==epoch)throw Error('STALE');
+    return checked(f,mode,signal,page,true);
+   }
+   throw new Error(err.error||'SERVICE');
  }
  return response;
 }
@@ -39,7 +51,7 @@ function cancelViewerJob(){
 function endView(){
  const timeline=$('timeline'),wasOpen=viewer.open,offset=timeline.scrollTop;
  ++viewSequence;cancelViewerJob();resetZoom();$('viewText').textContent='';$('viewerName').textContent='';$('viewerNote').textContent='';
- $('viewActions').replaceChildren();pictureGroup=[];if(viewer.open)viewer.close();
+ $('viewActions').replaceChildren();$('viewActions').hidden=false;pictureGroup=[];if(viewer.open)viewer.close();
  if($('outToast').parentNode===viewer)document.body.append($('outToast'));
  if(wasOpen)timeline.scrollTop=offset;
 }
@@ -74,9 +86,13 @@ function outputCard(f,group){
  const caption=el('span','threadLabel');
  caption.append(el('b','',f.name),el('small','',[f.size!=null?formatSize(f.size):'',f.kind==='image'?L("点按缩放"):f.kind==='pdf'?L("PDF 分页预览"):f.kind==='text'?L("纯文本预览"):f.kind==='video'?L("视频文件"):L("Windows 文件")].filter(Boolean).join(' · ')));
  top.append(caption);card.append(top);
- if(f.issue){card.append(el('div','outputIssue',errors[f.issue]||L("暂时无法读取")));return card}
+ if(f.issue){
+  const info=el('div','outputIssue',errors[f.issue]||L("暂时无法读取"));
+  if(f.issue!=='PROTECTED'&&f.ref)info.append(outButton(L("重新核对"),()=>refreshOutput(f)));
+  card.append(info);localBar(f,card);return card;
+ }
  if(canView)top.onclick=mode;
- const btn=el('div','fileActions');actions(btn,f,f.kind==='image'?null:mode);card.append(btn);return card;
+ const btn=el('div','fileActions');actions(btn,f,f.kind==='image'?null:mode);card.append(btn);localBar(f,card);return card;
 }
 function refKey(s){
  try{return decodeURIComponent(s).replace(/\\/g,'/').replace(/^file:\/\/\//i,'').replace(/^\/([a-z]:)/i,'$1').toLowerCase()}
@@ -158,9 +174,11 @@ async function loadView(original){
  viewerJob=new AbortController();const sig=viewerJob.signal;
  $('viewerName').textContent=f.name;
  $('viewerNote').textContent=f.size!=null?formatSize(f.size):'Codex';
- $('viewActions').replaceChildren();actions($('viewActions'),f,null);
+ $('viewActions').replaceChildren();
+ $('viewActions').hidden=!!f.queueItem;
+ if(!f.queueItem)actions($('viewActions'),f,null);
  const ext=f.name.split('.').at(-1).toLowerCase();
- $('actualImage').hidden=proxyApp||f.kind!=='image'||original||!imageHints[ext]||(f.size||0)>48000000;
+ $('actualImage').hidden=!!f.queueItem||proxyApp||f.kind!=='image'||original||!imageHints[ext]||(f.size||0)>48000000;
  $('viewError').textContent=L("正在读取…");$('viewError').hidden=false;photo.hidden=true;$('viewText').hidden=true;
  stage.classList.toggle('reading',f.kind==='text');nav();
  try{
@@ -179,7 +197,7 @@ async function loadView(original){
    $('viewerNote').textContent=(mode==='page'?'PDF · ':original?L("原图 · "):'')+(pixelInfo(r)||photo.naturalWidth+' × '+photo.naturalHeight)+(f.size?' · '+formatSize(f.size):'');
   }
   $('viewError').hidden=true;
- }catch(e){if(ticket===viewSequence){$('viewError').textContent=errors[e.message]||L("预览失败，请使用系统应用打开或保存原件。")}}
+ }catch(e){if(ticket===viewSequence){$('viewError').textContent=errors[e.message]||(f.queueItem?L("队列图片暂时无法加载，返回后可重试。"):L("预览失败，请使用系统应用打开或保存原件。"))}}
 }
 $('actualImage').onclick=()=>loadView(true);
 $('viewerClose').onclick=endView;
@@ -238,6 +256,7 @@ document.addEventListener('keydown',e=>{if(viewer.open&&['ArrowLeft','ArrowRight
 
 function outputNotice(text,button='',fn=null,progress=null){
  clearTimeout(toastTimer);
+ $('savedActions').replaceChildren();$('savedActions').hidden=true;
  $('outToast').hidden=false;$('outLabel').textContent=text;
  $('outAction').hidden=!button;$('outAction').textContent=button;$('outAction').onclick=fn;
  $('outProgress').hidden=progress==null;if(progress!=null)$('outProgress').value=progress;
@@ -266,6 +285,18 @@ window.addEventListener('message',ev=>{
   let m;try{m=JSON.parse(e.data)}catch{return}
   const t=transfer;if(!t||m.id!==t.id)return;
   if(m.status==='progress')return updateTransfer(t,m.done,m.size);
+  if(m.status==='downloaded'){
+   transfer=null;
+   if(m.record&&m.record.thread===t.f.thread&&m.record.ref===(t.f.ref||t.f.key))downloaded(m.record);
+   else outputNotice(L("文件已保存"));
+   return;
+  }
+  if(m.status==='OUTPUT_EXPIRED'&&!t.renewed){
+   t.renewed=true;
+   rebindFile(t.f).then(()=>{if(transfer===t)nativeOutput(t)})
+    .catch(e=>{if(transfer===t)failOutput(t,errors[e.message]||errors.OUTPUT_EXPIRED)});
+   return;
+  }
   if(m.status==='saving')return outputNotice(L("请选择保存位置"));
   if(m.status==='locked'){lock(false);return}
   if(['done','saved','cancelled'].includes(m.status)){
@@ -277,13 +308,19 @@ window.addEventListener('message',ev=>{
  };
  outputPort.start();
 });
+function nativeOutput(t){
+ const f=t.f;
+ if(!session||t.epoch!==epoch||selected!==f.thread||f.queueItem)return stopOutput();
+ const action=t.action==='saveAs'?'save':quickDownload&&storageOK&&t.action==='save'?'quick':t.action;
+ outputPort.postMessage(JSON.stringify({id:t.id,action,session,thread:f.thread,key:f.key,scope,ref:f.ref||f.key}));
+}
 async function startOutput(f,action){
  if(!session||f.thread!==selected||transfer||!f.key)return;
- const t=transfer={id:crypto.randomUUID(),f,action,native:proxyApp,abort:new AbortController()};
+ const t=transfer={id:crypto.randomUUID(),f,action,epoch,native:proxyApp,abort:new AbortController()};
  outputNotice(L("正在连接 Windows…"),L("取消"),stopOutput,0);
  if(proxyApp){
   if(!outputPort){failOutput(t,L("文件通道未就绪，请重新进入线路。"));return}
-  outputPort.postMessage(JSON.stringify({id:t.id,action,session,thread:f.thread,key:f.key}));return;
+  nativeOutput(t);return;
  }
  try{
   const r=await checked(f,'original',t.abort.signal),size=Number(r.headers.get('content-length'));

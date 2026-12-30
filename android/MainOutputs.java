@@ -35,11 +35,16 @@ final class MainOutputs {
                     JSONObject v=new JSONObject(msg.getData());String action=v.getString("action"),id=v.getString("id");
                     UUID.fromString(id);
                     if(action.equals("cancel")){if(current.equals(id))cancel();return;}
-                    if(!app.live||!action.matches("open|save|share")||!current.isEmpty()){post(id,"busy",0,0);return;}
+                    if(!app.live||!action.matches("open|save|share|quick")||!current.isEmpty()){post(id,"busy",0,0);return;}
                     String session=v.getString("session"),tid=v.getString("thread"),key=v.getString("key");
                     UUID.fromString(tid);
                     if(!session.matches("[a-zA-Z0-9_-]{32,120}")||!key.matches("[a-f0-9]{40}"))return;
-                    current=id;app.pool.execute(()->download(id,tid,key,session,action));
+                    String scope=v.optString("scope",""),ref=v.optString("ref","");
+                    if(action.equals("quick")&&(!scope.matches("[a-f0-9]{64}")||!ref.matches("[a-f0-9]{40}")||
+                            app.local==null||!app.local.accepts(scope))){
+                        post(id,"denied",0,0);return;
+                    }
+                    current=id;app.pool.execute(()->download(id,tid,key,session,action,scope,ref));
                 }catch(Exception ignored){}
             }
         },new Handler(Looper.getMainLooper()));
@@ -63,7 +68,7 @@ final class MainOutputs {
         closed=true;cancel();
         if(port!=null){try{port.close();}catch(Exception ignored){}port=null;}
     }
-    void download(String id,String tid,String key,String session,String action){
+    void download(String id,String tid,String key,String session,String action,String scope,String ref){
         File file=null;boolean complete=false;HttpsURLConnection c=null;
         String error="failed";
         try{
@@ -110,11 +115,29 @@ final class MainOutputs {
                 if(done!=size)throw new IOException();
                 out.getFD().sync();
             }
+            if(action.equals("quick")){
+                error="saveError";
+                JSONObject saved=MainSaved.download(app,app.local,scope,file,tid,ref,()->!closed&&current.equals(id));
+                app.runOnUiThread(()->{
+                    if(!trusted()||!current.equals(id))return;
+                    current="";
+                    try{port.postMessage(new WebMessage(new JSONObject().put("id",id).put("status","downloaded").put("record",saved).toString()));}
+                    catch(Exception ignored){}
+                });
+                return;
+            }
+            if(action.equals("open")||action.equals("share")){
+                // Fail inside Bridge if the private provider cannot read back the exact file.
+                error="OUTPUT_ACCESS";
+                try(ParcelFileDescriptor fd=app.getContentResolver().openFileDescriptor(MainShareProvider.uri(file),"r")){
+                    if(fd==null||fd.getStatSize()!=size)throw new IOException();
+                }
+            }
             complete=true;
             File result=file;
             app.runOnUiThread(()->deliver(id,result,action));
         }catch(Exception e){
-            if(e instanceof IOException&&c!=null&&app.station!=null)app.station.failed(host,c);
+            if(e instanceof IOException&&"failed".equals(error)&&c!=null&&app.station!=null)app.station.failed(host,c);
             String message=error;
             app.runOnUiThread(()->{if(current.equals(id)){current="";post(id,message,0,0);}});
         }finally{

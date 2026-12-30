@@ -27,6 +27,8 @@ For networks that drop multicast, the service can repeat the same public announc
 ## Direct replies, files and permissions
 
 - Queue management includes pending messages created on the PC. Only pair people you trust to operate those conversations.
+- In 1.7, queue previews are limited to matching images uploaded by the requesting device. Other signed-in clients may still see filenames and edit the queue. The local queue check stores request and item identifiers and a queue revision. It does not store the edited text. Copy unsaved text before leaving the editor.
+- Android quick downloads in 1.7 create ordinary files in **Downloads / Codex Bridge**. The local index is encrypted and scoped to the pairing. The files remain accessible through Android storage after locking, revoking access or removing an index entry. Delete sensitive copies using the system file manager. Open and share only with apps you trust.
 - Completed assistant replies can expose local files by reference. Some image previews load when visible. File checks limit access but cannot identify all sensitive information. Remove sensitive chats from shared use and revoke untrusted devices.
 - Direct Windows form replies require a separate, local opt-in for one paired Android device. The Windows helper is limited to the matching foreground ChatGPT question and is checked again before sending. A confirmed answer can steer work and authorize the agent to act within its existing permissions. Review the full prompt before confirming. Use the Windows panel to disable the feature.
 - Notifications reveal timing and task status. Desktop settings and form layouts can change after Codex updates. Test a separate conversation before relying on the feature remotely.

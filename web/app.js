@@ -198,14 +198,13 @@ md.renderer.rules.image=(tokens,i,opts,env)=>{
 };
 function markdown(text,files=[]){
  const holder=el('div','answer');
- const env={sources:[]};
- if(text.length>70000){holder.style.whiteSpace='pre-wrap';holder.textContent=text;decorateAnswer(holder,files,env);return holder}
- const frag=DOMPurify.sanitize(md.render(text,env),{RETURN_DOM_FRAGMENT:true,ALLOWED_TAGS:['p','pre','code','br','h1','h2','h3','h4','h5','h6','ul','li','ol','em','strong','del','s','a','table','thead','tbody','td','th','tr','blockquote','hr','span','div'],ALLOWED_ATTR:['title','start','data-picture','data-source']});
+ const env={sources:[]},math=bridgeMath.shield(text);
+ if(text.length>70000){holder.style.whiteSpace='pre-wrap';holder.textContent=math.source;bridgeMath.draw(holder,math);decorateAnswer(holder,files,env);return holder}
+ const frag=DOMPurify.sanitize(md.render(math.source,env),{RETURN_DOM_FRAGMENT:true,ALLOWED_TAGS:['p','pre','code','br','h1','h2','h3','h4','h5','h6','ul','li','ol','em','strong','del','s','a','table','thead','tbody','td','th','tr','blockquote','hr','span','div'],ALLOWED_ATTR:['title','start','data-picture','data-source']});
  holder.append(frag);
  decorateAnswer(holder,files,env);
  holder.querySelectorAll('table').forEach(t=>{const wrap=el('div','sheet');t.replaceWith(wrap);wrap.append(t)});
- if(window.renderMathInElement)try{renderMathInElement(holder,{trust:false,throwOnError:false,maxExpand:200,maxSize:12,
-  delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})}catch{}
+ bridgeMath.draw(holder,math);
  return holder;
 }
 const labels={completed:L('完成'),failed:L('失败'),interrupted:L('中断'),inProgress:L('执行中')};
@@ -243,8 +242,7 @@ function render(data,older,first){
     children.push(locate(bubble),meta);
    }
    else {
-    const answer=locate(markdown(m.text,m.outputs||[]));
-    if(row.state==='completed')holdAction(answer,()=>nameDialog(selected,true,row));
+    const answer=locate(markdown(m.text,(m.outputs||[]).map(f=>({...f,turn:row.id}))));
     children.push(meta,answer);
    }
   }

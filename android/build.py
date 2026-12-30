@@ -60,7 +60,7 @@ def build(tools,jdk,out,keystore,password):
                 dest.writestr(info,data)
             dest.write(stage/'classes.dex','classes.dex',zipfile.ZIP_DEFLATED)
         run(javac,'-encoding','UTF-8','-cp',tools/'apksig.jar','-d',stage,SRC/'Signer.java')
-        result=out/'CodexBridgeMobile-1.6.0-android.apk'
+        result=out/'CodexBridgeMobile-1.7.0-android.apk'
         run(java,'-cp',str(stage)+os.pathsep+str(tools/'apksig.jar'),'Signer','unsigned.apk','release.apk',keystore,
            stdin=password+b'\n')
         shutil.copyfile(stage/'release.apk',result)

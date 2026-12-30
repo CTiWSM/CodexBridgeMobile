@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 (unreleased)
+
+Build the Windows service and Android app together to use this version. The connection remains Android to Windows. The existing enrollment and certificate checks still apply.
+
+- See image thumbnails in the queue and caption editor on the uploading device. Zoom or swipe between pictures with the same filename. Edits preserve the original files and their order.
+- Recheck a lost edit acknowledgement on Windows using the original request ID. A separate status explains when the queue changed, the task left the queue or a manual retry is possible. Reconnecting never submits an edit.
+- Select reply text with a long press. Fork from the reply button. Insert the new English or Chinese clarification prompt without sending it.
+- Render inline and display math, aligned equations, Markdown tables and TeX fences. Preserve code, prices and unsupported expressions.
+- Resolve more Windows links and check an expired file handle once against the original reply. Report changed or missing files separately.
+- Save HTML with its original extension. Open or share an Android download immediately or from recent downloads. Use Save as to pick another destination.
+
 ## 1.6.0
 
 - Windows follows a DHCP lease change on an approved physical profile and subnet. Android discovers the same pinned workstation or accepts a verified manual address.

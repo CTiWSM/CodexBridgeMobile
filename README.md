@@ -12,6 +12,8 @@
 
 This independent community project uses the experimental Codex app-server protocol. It is unaffiliated with OpenAI, Microsoft and Tailscale. See the [custom license](LICENSE) before using or distributing it.
 
+**On main · 1.7.0 source preview** — [Check which screenshot goes with a queued edit](#which-screenshot-goes-with-this-edit), reopen recent downloads and select reply text with a long press. [Build both components](docs/build.md) to try these changes. The installers below are still 1.6.0.
+
 ## Download v1.6.0
 
 | Device | Package | Requirements |
@@ -35,6 +37,17 @@ On the same approved Windows adapter, network profile and subnet, Android checks
 - **Manage the queue.** Edit plain text without losing attachments, drag pending items into order, or withdraw one. Reload on conflicts. Automatic delivery checks and a device-scoped outbox reduce repeat submissions.
 - **Choose how to send.** Use the full-screen editor, quotes, saved prompts, draft history and configurable confirmation. The model picker uses the host's catalog. Model, effort and speed changes apply to future turns in an eligible idle chat. Fast may use additional credits. Stop and steer require access to the running turn.
 - **Answer without queuing.** Question cards keep form answers separate from regular chat. To opt in, match the Device ID in app settings with **Security → Manage direct replies** on Windows. A matching foreground ChatGPT form is required when Desktop owns the task. [Limits and setup](docs/installation.md#direct-replies)
+
+## Which screenshot goes with this edit?
+
+**Available in the 1.7.0 source.** Open the queue and tap **Edit**. Here both images are called `capture.png`. The thumbnails show which one is the south station. Tap either to zoom or swipe between them. Editing the text keeps both attachments in their original order.
+
+<img src="docs/images/en-queued-edit.png" width="290" alt="Queue editor with two different charts named capture.png below the caption">
+
+- **Preview access.** The device that uploaded the images can preview them while the matching item is queued. An image may require a connection to load. Files added on the PC have no Bridge thumbnail.
+- **If the connection drops during Save**, keep the editor open. Bridge checks the result on Windows when connectivity returns. You can also tap **Check edit** or reopen the queue after signing in. Bridge never resends an edit automatically. Copy unsaved wording before leaving the editor. If the item has left the queue, check the original chat before sending anything else.
+- **Results and downloads.** Bridge rechecks an expired file link against the original reply. Android can save to **Downloads / Codex Bridge**, open or share the copy immediately, or use **Save as**. **Recent downloads** lists up to 40 entries. Removing an entry keeps the file.
+- **Reading and writing.** Long-press to select text and use the explicit fork button to branch. The prompt list includes **Clarify before starting**. Equations in tables, aligned expressions and math fences render in place. Unsupported TeX stays readable.
 
 ## Pair in four steps
 

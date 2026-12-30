@@ -9,12 +9,13 @@
 <script defer src="/katex/katex.min.js"></script><script defer src="/katex/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="/workspace.css">
 <link rel="stylesheet" href="/view.css"><link rel="stylesheet" href="/desk.css">
-<script defer src="/i18n.js"></script><script defer src="/transport.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/view.js"></script><script defer src="/desk.js"></script>
+<script defer src="/math.js"></script><script defer src="/i18n.js"></script><script defer src="/transport.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/view.js"></script><script defer src="/desk.js"></script>
 <link rel="stylesheet" href="/upgrade.css">
 <script defer src="/operations.js"></script><script defer src="/outbox.js"></script>
 <link rel="stylesheet" href="/studio.css">
-<script defer src="/studio.js"></script><script defer src="/composer.js"></script>
+<script defer src="/studio.js"></script><script defer src="/queue-review.js"></script><script defer src="/composer.js"></script>
 <link rel="stylesheet" href="/questions.css">
+<link rel="stylesheet" href="/results.css"><script defer src="/downloads.js"></script>
 <script defer src="/questions.js"></script>
 </head><body>
 <div id="curtain" hidden>已隐藏内容</div>
@@ -91,7 +92,7 @@
  </div>
  <div class="findRow"><i data-i="search"></i><input id="search" type="search" placeholder="搜索对话或项目" aria-label="筛选对话" autocomplete="off"><button id="findAll" class="text">查正文</button></div>
  <div id="filters" role="group" aria-label="状态筛选"></div>
- <div class="xrow drawerLine"><span id="countThreads"></span><button id="drawerBox" class="text">发件箱</button><button id="manageThreads" class="text">管理</button></div>
+ <div class="xrow drawerLine"><span id="countThreads"></span><button id="downloadsButton" class="text" hidden>下载</button><button id="drawerBox" class="text">发件箱</button><button id="manageThreads" class="text">管理</button></div>
  <div id="list"></div>
  <button class="secondary" id="langDrawer">Language · 语言</button>
  <button id="addMenu" data-i="plus" aria-label="添加对话"></button>
@@ -109,6 +110,7 @@
    <button class="prefline" id="renameEntry">重命名<span>›</span></button>
    <button class="prefline" id="forkEntry">从最近完成的回复分支<span>›</span></button>
   </div>
+  <button id="downloadsSettings" class="prefline options" hidden>最近下载<span>›</span></button>
   <button id="prefsBox" class="prefline options">加密发件箱<span>›</span></button>
   <h3>连接与安全</h3>
   <div class="options">
@@ -285,5 +287,5 @@
  <nav id="viewNav" hidden><button id="prevImage" aria-label="上一项">‹</button><span id="viewIndex"></span><button id="nextImage" aria-label="下一项">›</button></nav>
  <div class="viewActions" id="viewActions"></div>
 </dialog>
-<div id="outToast" role="status" hidden><div class="xrow"><span id="outLabel"></span><button id="outAction" class="text">取消</button></div><progress max="100" id="outProgress"></progress></div>
+<div id="outToast" role="status" hidden><div class="xrow"><span id="outLabel"></span><button id="outAction" class="text">取消</button></div><progress max="100" id="outProgress"></progress><div id="savedActions" hidden></div></div>
 </body></html>

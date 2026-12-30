@@ -41,16 +41,24 @@ def local_target(raw,cwd):
     if not raw or len(raw)>2500:return None
     value=html.unescape(raw).strip().strip('<>')
     value=re.sub(r'#(?:L\d+(?:-L?\d+)?|page=\d+)$','',value)
+    if re.match(r'^\\\\\?\\[a-z]:\\',value,re.I):value=value[4:]
     if value.startswith('//') or value.startswith('\\\\'):return None
     if re.search(r'(?i)%(?:00|25(?:2e|5c|2f|00))',value):return None
     try:value=urllib.parse.unquote(value,errors='strict')
     except UnicodeError:return None
+    # Accept explicit Windows drive URLs, never remote file shares or browser paths.
+    if re.match(r'^sandbox:/[A-Za-z]:[/\\]',value,re.I):value=value[8:]
     if value.lower().startswith('file:'):
-        if not re.match(r'^file:///[a-z]:[/\\]',value,re.I):return None
-        value=value[8:]
+        link=re.fullmatch(r'file:/{1,3}([a-z]:[/\\].*)',value,re.I)
+        if not link:return None
+        value=link.group(1)
+    if re.match(r'^\\\\\?\\[a-z]:\\',value,re.I):value=value[4:]
+    value=re.sub(r'(?i)(\.(?:html?|pdf|md|docx?|xlsx?|pptx?|png|jpe?g|webp|svg|txt|csv))#[\w.:-]+$',r'\1',value)
+    value=re.sub(r'(?<=\w):\d+(?::\d+)?$','',value)
     if re.match('^/[a-zA-Z]:[/\\\\]',value):value=value[1:]
     if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:',value) and not re.match(r'^[a-zA-Z]:[/\\]',value):return None
     if value.startswith(('/','\\','$','~')) or value.endswith(('/','\\')) or '\0' in value:return None
+    if re.match(r'^\\\\\?\\[a-z]:\\',cwd or '',re.I):cwd=cwd[4:]
     v=PureWindowsPath(value)
     if '..' in v.parts or ':' in value[2:]:return None
     if not v.is_absolute():
@@ -79,6 +87,8 @@ def references(text,cwd):
             if item.type in ('link_open','image'):add(item.attrGet('href') or item.attrGet('src') or '')
             elif item.type=='code_inline' and re.search(r'[\\/]',item.content):add(item.content)
             elif item.type=='text':
+                for link in re.finditer(r'\]\(([^()\n<>]{1,1000}\s+[^()\n<>]{1,500}\.[A-Za-z0-9]{1,12})\)',item.content):
+                    add(link[1])
                 for found in re.finditer(r'(?i)(?:^|[\s（(「『“"：])(/?[a-z]:[\\/][^<>|*?"\r\n\x60，。；、）]{1,1024}?\.[A-Za-z0-9]{1,12})(?=$|[\s）)」』”，。；、.!?,:])',item.content):
                     add(found[1])
     return list(result.values())
@@ -128,12 +138,9 @@ class Outputs:
     def add(self,tid,turn,key,*,path=None,refs=None,gen=None):
         basename=ntpath.basename(path) if path else 'Codex-'+str(turn)[:8]+'.png'
         data={'name':basename,'kind':kind_for(basename),'refs':refs or []}
-        lookup=sha(self.secret+json.dumps([tid,turn,key,path,gen],sort_keys=True))[:40]
-        with self.lock:
-            prior=self.items.get(lookup)
-            if prior and prior.get('fp'):
-                data['size']=prior['fp'][2]
-                data['key']=lookup;self.items.move_to_end(lookup);return data
+        # The reference identifies this output, never authorizes access. Each view still
+        # gets a process-local opaque handle tied to the validated file fingerprint.
+        data['ref']=sha(json.dumps([tid,turn,key,path,gen],sort_keys=True))[:40]
         fp=None
         if path:
             try:
@@ -143,6 +150,8 @@ class Outputs:
                 if gen:path=None;data['kind']='image';data['name']='Codex-'+turn[:8]+'.png'
                 else:
                     data['issue']=str(exc);return data
+        data['version']=sha(repr(fp))[:32] if fp else ''
+        lookup=sha(self.secret+data['ref']+data['version'])[:40]
         data['key']=lookup
         with self.lock:
             self.items[lookup]=dict(tid=tid,path=path,gen=gen,fp=fp,kind=data['kind'],name=data['name'])
@@ -157,7 +166,7 @@ class Outputs:
             files=[]
             for found in references(m['text'],cwd):
                 linked.add(ntpath.normcase(found['path']))
-                files.append(self.add(tid,turn['id'],str(i),**found))
+                files.append(self.add(tid,turn['id'],str(i)+'|'+sha(m['text']),**found))
             if files:m['outputs']=files
         for entry in source.get('items',[]):
             if entry.get('type')!='imageGeneration' or entry.get('failure') or entry.get('status') not in ('completed','success','succeeded'):continue
@@ -175,7 +184,8 @@ class Outputs:
         if not isinstance(key,str) or not re.fullmatch('[a-f0-9]{40}',key):reject('DENIED')
         with self.lock:
             found=self.items.get(key)
-            if not found or found['tid']!=tid:reject('DENIED')
+            if not found:reject('OUTPUT_EXPIRED')
+            if found['tid']!=tid:reject('DENIED')
             self.items.move_to_end(key)
             return dict(found)
     def stream(self,rec):

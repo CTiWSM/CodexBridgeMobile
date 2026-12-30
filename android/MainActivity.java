@@ -283,7 +283,7 @@ public final class MainActivity extends Activity {
                 }).show());
             add(content,forget,6);
         }
-        add(content,text(t("Private connection   ·   Windows & Android   ·   1.6.0","私有连接    ·    Windows 与 Android    ·    1.6.0"),12,SUB,false),15);
+        add(content,text(t("Private connection   ·   Windows & Android   ·   1.7.0","私有连接    ·    Windows 与 Android    ·    1.7.0"),12,SUB,false),15);
         body(sc);
     }
     void vpn(){
@@ -328,7 +328,7 @@ public final class MainActivity extends Activity {
             options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             options.setCacheMode(WebSettings.LOAD_NO_CACHE);options.setGeolocationEnabled(false);
             options.setJavaScriptCanOpenWindowsAutomatically(false);
-            options.setUserAgentString(options.getUserAgentString()+" BridgeMobileNative/1.6.0 CBMLang/" +language);
+            options.setUserAgentString(options.getUserAgentString()+" BridgeMobileNative/1.7.0 CBMLang/" +language);
             picker=new MainPicker(this,view,host);view.setWebChromeClient(picker);
             options.setDomStorageEnabled(true);options.setJavaScriptEnabled(true);
             options.setSaveFormData(false);

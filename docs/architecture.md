@@ -27,3 +27,13 @@ The bridge depends on experimental protocol details. Check compatibility after d
 The task index tracks selected conversations independently of the current page. Background notification tickets can read status only. The question index reads incremental item pages, associates async questions with answer envelopes and stores submission receipts without answer bodies. The optional Windows UI Automation component accepts a narrowly defined form through local pipes. It does not expose a remote click or keyboard endpoint.
 
 The Android app loads its bundled web assets and uses an origin-bound message port. Previews travel through the pinned workstation client. Original files use a dedicated streaming path with the same host and pin checks. The app stages shared content in its private storage. Neither sharing nor device reconnection automatically sends content.
+
+### Changes in 1.7
+
+**Queue edits.** Windows matches the client message ID, queue item, revision, uploading device and ordered image inputs before serving a preview. It verifies the queue again after decoding a requested image. Inline thumbnail data has a 320 KiB budget before Base64 encoding. The viewer loads additional previews on demand with at most two simultaneous thumbnail requests.
+
+The editor records the request ID, queue item ID and revision in the existing local outbox before submitting a text change. After a disconnect it asks Windows for a read-only receipt and the current queue. Windows compares the intended message digest with the current item, including the original inputs. A missing receipt with an unchanged queue allows an explicit retry. If the result remains uncertain, check the conversation. There is no offline replay of edits.
+
+**File access.** A reply contains a stable reference for matching and a temporary key for reading a file. On key expiry the client looks up the same completed turn once. It requires a unique match for the filename and reference, and checks the original version when available. Windows still checks the session, conversation and file before serving it. The client cannot supply a filesystem path to the download endpoint.
+
+Android quick downloads use the system Downloads collection. A pairing-specific encrypted index retains up to 40 entries. The app displays entries for selected conversations and checks the saved row's owner, location, name and size before launching an Android chooser. Save as uses the system document picker.

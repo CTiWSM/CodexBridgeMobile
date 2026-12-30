@@ -98,7 +98,7 @@ def window():
     import concurrent.futures as cf
     import qrcode
     root=tk.Tk()
-    root.title('Codex Bridge Mobile   ·   1.6.0')
+    root.title('Codex Bridge Mobile   ·   1.7.0')
     root.geometry('845x'+str(min(710,root.winfo_screenheight()-85)));root.minsize(735,570)
     pool=cf.ThreadPoolExecutor(max_workers=2)
     color='#096b59'

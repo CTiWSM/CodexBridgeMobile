@@ -104,7 +104,10 @@ function pickPrevious(kind){
   for(const v of storage?.versions?.[selected]||[])items.push({title:stampText(v.at/1000),text:v.text});
   pad.append(describe(L("仅保留近期未发送的版本。点击追加到草稿，保留当前文字。")));
  }else if(kind==='prompts'){
-  for(const p of storage?.prompts||[])items.push({title:L("我的提示词"),text:p,saved:true});
+  const clarify=L("开始前，请先复述目标、交付物和需要核实的假设，说明可选方案及其取舍。\n每轮最多问 3 个关键问题，确认我的实际目标、约束、现有工作中不能改的部分，以及实施方法和理由。\n在我明确回复「可以开始」前，只进行只读核实，不编写代码或修改文件。");
+  const saved=storage?.prompts||[];
+  if(!saved.includes(clarify))items.push({title:L("先确认需求再开始"),text:clarify});
+  for(const p of saved)items.push({title:L("我的提示词"),text:p,saved:true});
   items.push({title:L("先分析"),text:L("请先分析问题、风险和可行方案，等我确认后再实施。")},
    {title:L("检查修改"),text:L("请检查本次改动，列出修改前后的差异，并说明验证结果和剩余风险。")},
    {title:L("继续执行"),text:L("请按已确认的方案继续，完成后汇报结果及未能验证的部分。")});

@@ -34,10 +34,13 @@ Install Node.js and Playwright in an **external** tools directory. Point NODE_PA
 npm install --prefix ..\cbm-ui playwright
 $env:NODE_PATH = (Resolve-Path ..\cbm-ui\node_modules).Path
 ..\cbm-ui\node_modules\.bin\playwright.cmd install chromium
-node scripts\demo.cjs
+node tests\queue_review.cjs
+node tests\results.cjs
+node tests\questions_ui.cjs
+node scripts\demo.cjs ..\cbm-screens
 ```
 
-The script supplies synthetic responses to both the ordinary web UI and a simulated Android message port. It checks English and Chinese and regenerates the screenshots. It does not pair a phone or contact a Codex account.
+The tests cover queue previews, interrupted edits, selection, equations, file recovery and question cards. The demo drives the browser and a simulated Android message port with synthetic data in English and Chinese. It writes screenshots to the directory you specify. These checks do not pair a phone or use a Codex account. Exercise the Android Downloads collection, app chooser and offline recovery separately on a device before publishing installers.
 
 ## Release checklist
 

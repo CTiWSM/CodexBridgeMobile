@@ -25,9 +25,10 @@ final class MainLocal {
     private final MainActivity app;
     private final WebView page;
     private final String host;
-    private WebMessagePort port;
+    private volatile WebMessagePort port;
     private int permissionId;
-    private String channel="";
+    private volatile String channel="";
+    boolean accepts(String scope){return !scope.isEmpty()&&scope.equals(channel)&&port!=null;}
     private boolean ready;
     MainLocal(MainActivity app,WebView page,String host){this.app=app;this.page=page;this.host=host;}
     private boolean valid(){return app.web==page&&port!=null&&MainActivity.PAGE.equals(page.getUrl());}
@@ -43,7 +44,7 @@ final class MainLocal {
         }
         return (SecretKey)keys.getKey(ALIAS,null);
     }
-    private String vault(String op,String scope,String value)throws Exception{
+    String vault(String op,String scope,String value)throws Exception{
         SharedPreferences vault=app.getSharedPreferences("local_cipher_v1",Context.MODE_PRIVATE);
         if("clear".equals(op)){
             if(!vault.edit().remove(scope).commit())throw new java.io.IOException();
@@ -113,6 +114,26 @@ final class MainLocal {
                                 String data=vault(op,scope,raw);
                                 app.runOnUiThread(()->answer(id,true,data));
                             }catch(Exception err){app.runOnUiThread(()->answer(id,false,"{}"));}
+                        });
+                        return;
+                    }
+                    if(op.matches("savedList|savedOpen|savedShare|savedForget")){
+                        String group=req.getString("scope"),token=req.optString("token","");
+                        if(!accepts(group))throw new SecurityException();
+                        IO.execute(()->{
+                            try{
+                                JSONObject row=MainSaved.lookup(app,MainLocal.this,group,op,token);
+                                app.runOnUiThread(()->{
+                                    if(!valid()||!accepts(group))return;
+                                    try{
+                                        if(op.equals("savedOpen")||op.equals("savedShare")){
+                                            if(!app.live||!app.hasWindowFocus())throw new SecurityException();
+                                            MainSaved.launch(app,row,op.equals("savedShare"));
+                                            answer(id,true,"{}");
+                                        }else answer(id,true,row.toString());
+                                    }catch(Exception e){answer(id,false,"{}");}
+                                });
+                            }catch(Exception e){app.runOnUiThread(()->answer(id,false,"{}"));}
                         });
                         return;
                     }
@@ -196,5 +217,8 @@ final class MainLocal {
         },new Handler(Looper.getMainLooper()));
         page.postWebMessage(new WebMessage("BridgeMobile.Personal.1",new WebMessagePort[]{pair[1]}),Uri.parse(MainActivity.ORIGIN));
     }
-    void close(){if(port!=null){try{port.close();}catch(Exception ignored){}port=null;}}
+    void close(){
+        channel="";
+        if(port!=null){try{port.close();}catch(Exception ignored){}port=null;}
+    }
 }

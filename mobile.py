@@ -21,7 +21,7 @@ from watch_mobile import Signals,shared_reader
 from desktop_questions import device_allowed
 
 PUBLIC=ROOT/'web'
-ASSETS={'i18n.js','transport.js','','index.html','style.css','app.js','workspace.js','workspace.css','view.js','view.css','desk.js','desk.css','operations.js','outbox.js','upgrade.css','studio.js','composer.js','studio.css','questions.js','questions.css','sw.js','manifest.webmanifest','icon192.png','icon512.png',
+ASSETS={'downloads.js','math.js','results.css','i18n.js','transport.js','','index.html','style.css','app.js','workspace.js','workspace.css','view.js','view.css','desk.js','desk.css','operations.js','outbox.js','upgrade.css','studio.js','queue-review.js','composer.js','studio.css','questions.js','questions.css','sw.js','manifest.webmanifest','icon192.png','icon512.png',
         'markdown-it/markdown-it.min.js','dompurify/purify.min.js','katex/katex.min.js',
         'katex/contrib/auto-render.min.js','katex/katex.min.css'}
 SECURITY={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
@@ -84,7 +84,7 @@ class Site:
         except BridgeFault as e:
             code=str(e)
             response=issue(code if code in ('INVALID','DENIED','TIMEOUT','DESKTOP','REJECTED','PAGE','WORKSPACE','UNCERTAIN',
-               'PROTECTED','OUTPUT_MISSING','OUTPUT_CHANGED','OUTPUT_ACCESS','OUTPUT_FORMAT','OUTPUT_LARGE','OUTPUT_PAGE',
+               'PROTECTED','OUTPUT_MISSING','OUTPUT_CHANGED','OUTPUT_EXPIRED','OUTPUT_ACCESS','OUTPUT_FORMAT','OUTPUT_LARGE','OUTPUT_PAGE',
                'UPLOAD','LIMIT','FILE_TYPE','IMAGE','INCOMPLETE','CHECKSUM','SPACE','OFFSET','CONFLICT','CREATE_CHECK','LEGACY','PAYLOAD','FORK_CHECK','FORK_POINT','NAME_CHANGED','NAME_CHECK',
                'QUEUE_CHANGED','LONG_QUEUE','RICH_INPUT','CONTROL_CHECK','OTHER_OWNER','TURN_ENDED','STOP_UNCONFIRMED',
                'WRITER','GOAL','NOT_IDLE','NO_MODELS','MODEL_CHANGED','MODEL_CHECK','QUESTION_STALE','QUESTION_EXPIRED','QUESTION_CHECK',
@@ -223,7 +223,7 @@ class Site:
             reader=shared_reader(host,device)
             result=await asyncio.to_thread(inbox.view,reader) if inbox else snapshot()
             if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
-            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.6.0',
+            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.7.0',
                 'deviceLabel':reader[-8:] if reader.startswith('phone-') else None,
                 'directReply':device_allowed(reader),'label':self.routes[local].get('label','LAN')})
         if path=='api/notices/setup' and set(data)=={'on'}:
@@ -245,6 +245,15 @@ class Site:
         if path=='api/read-receipt' and set(data)=={'id','replyKey'}:
             ok=await asyncio.to_thread(self.desktop.inbox.seen,shared_reader(host,device),data['id'],data['replyKey'])
             return JSONResponse({'ok':ok})
+        if path=='api/output' and set(data)=={'id','queueItem','attachment','revision','mode'}:
+            if data.get('mode') not in ('thumb','view'):return issue('INVALID')
+            if self.output_slots.locked():return issue('BUSY',429)
+            async with self.output_slots:
+                binary,mime,headers=await asyncio.to_thread(self.desktop.controls.queue_image,
+                                              data,shared_reader(host,device),allowed)
+                if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
+                self.desktop.allowed(data['id'])
+                return Response(binary,media_type=mime,headers=headers)
         if path=='api/output' and set(data)<={'id','key','mode','page'}:
             tid=data.get('id');key=data.get('key');mode=data.get('mode');page=data.get('page',0)
             if not isinstance(mode,str) or mode not in self.stats_view or type(page)!=int or page<0:return issue('INVALID')

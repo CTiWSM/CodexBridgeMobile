@@ -75,9 +75,9 @@ class Controls:
     @staticmethod
     def revision(rows):
         return digest([[r['id'],r.get('clientUserMessageId'),r.get('input')] for r in rows])
-    def shape(self,tid,row):
+    def shape(self,tid,row,owner=None,budget=None):
         mid=row.get('clientUserMessageId')
-        bridge=self.db.execute("SELECT 1 FROM deliveries WHERE mid=? AND thread=?",(mid,tid)).fetchone()
+        bridge=self.db.execute("SELECT ack FROM deliveries WHERE mid=? AND thread=?",(mid,tid)).fetchone()
         parts=row.get('input') or []
         fields=[p for p in parts if p.get('type')=='text']
         label='\n'.join(f.get('text','') for f in fields)
@@ -85,18 +85,60 @@ class Controls:
         tail=''
         meta=[]
         if bridge:
-            cards=self.d.uploads.describe(tid,mid)
-            meta=[dict(name=f['name'],size=f['size']) for f in cards or []]
+            viewer=owner if bridge[0] in (None,row['id']) else None
+            meta=self.d.uploads.describe(tid,mid,queue=(viewer,parts),budget=budget)
             if MARK in label and meta:
                 label,_,end=label.rpartition(MARK);tail=MARK+end
         # Native file inputs are kept verbatim on Windows, never accepted from an HTTP client.
         return dict(id=row['id'],text=label,editable=bool(editable and len(label)<=16000),
                     attachments=meta,other=len(parts)-len(fields),origin='bridge' if bridge else 'desktop'),tail
-    def queue_view(self,tid,auth):
+    def edit_receipt(self,tid,owner,request,rows):
+        # A lost acknowledgement must only trigger a read, never a second write.
+        rec=self.db.execute("SELECT * FROM control_actions WHERE request=?",(guid(request),)).fetchone()
+        if not rec:return dict(state='missing')
+        require((rec['tid'],rec['owner'],rec['op'])==(tid,owner,'edit'),'DENIED')
+        row=next((r for r in rows if r['id']==rec['target']),None)
+        if row is None:
+            state='confirmed_left' if rec['state']=='ok' else 'left'
+        elif rec['desired']==digest([row.get('clientUserMessageId'),row['input']]):
+            state='confirmed' if rec['state']=='ok' else 'matched'
+        elif rec['state']=='ok':
+            state='superseded'
+        else:
+            state='unconfirmed'
+        return dict(state=state,item=rec['target'])
+
+    def queue_view(self,tid,auth,owner=None,request=None):
         with self.d.serial:
             self.check(tid,auth)
             rows=self.rows(tid,auth)
-            return dict(revision=self.revision(rows),items=[self.shape(tid,r)[0] for r in rows])
+            # Bound the inline payload; load overflow only when visible.
+            budget=[320*1024]
+            result=dict(revision=self.revision(rows),
+                        items=[self.shape(tid,r,owner,budget)[0] for r in rows])
+            if request is not None:result['receipt']=self.edit_receipt(tid,owner,request,rows)
+            return result
+
+    def queue_image(self,data,owner,auth):
+        tid=guid(data['id']);fid=guid(data['attachment'])
+        require(owner and data['mode'] in ('view','thumb'))
+        def current():
+            self.check(tid,auth)
+            rows=self.rows(tid,auth)
+            require(data['revision']==self.revision(rows),'QUEUE_CHANGED')
+            row=next((r for r in rows if r['id']==data['queueItem']),None)
+            require(row is not None,'QUEUE_CHANGED')
+            mid=guid(row.get('clientUserMessageId'))
+            require(self.db.execute('SELECT 1 FROM deliveries WHERE thread=? AND mid=? AND (ack=? OR ack IS NULL)',
+                                    (tid,mid,row['id'])).fetchone(),'DENIED')
+            return mid,row['input']
+        with self.d.serial:
+            mid,parts=current()
+        preview=self.d.uploads.queue_preview(tid,mid,owner,parts,fid,data['mode'])
+        with self.d.serial:
+            require(current()[0]==mid,'QUEUE_CHANGED')
+        return preview
+
     def update_watches(self,tid,rows):
         with self.db:
             for pos,row in enumerate(rows,1):
@@ -128,7 +170,7 @@ class Controls:
                     require(card['editable'],'RICH_INPUT')
                     text=plain(data['text'])
                     params['input']=[dict(p,text=text+suffix) if p['type']=='text' else p for p in source['input']]
-                    expected=digest(params['input']);method='update'
+                    expected=digest([source.get('clientUserMessageId'),params['input']]);method='update'
                 else:expected='deleted';method='delete'
             self.guard(tid,auth,meta['cwd'])
             self.log(tid,owner,action,data,target,data['revision'],expected)
@@ -147,7 +189,7 @@ class Controls:
                 elif action=='edit':
                     item=next((r for r in latest if r['id']==target),None)
                     require(item and item.get('clientUserMessageId')==source.get('clientUserMessageId')
-                        and digest(item['input'])==expected,'CONTROL_CHECK')
+                        and digest([item.get('clientUserMessageId'),item['input']])==expected,'CONTROL_CHECK')
                 else:require(target not in actual,'CONTROL_CHECK')
                 self.complete(data);self.update_watches(tid,latest)
                 return dict(ok=True,revision=self.revision(latest))
@@ -281,7 +323,8 @@ class Controls:
     def dispatch(self,route,data,owner,auth):
         tid=guid(data.get('id'))
         require(auth() and owner,'DENIED')
-        if route=='api/queue' and set(data)=={'id'}:return self.queue_view(tid,auth)
+        if route=='api/queue' and set(data) in ({'id'},{'id','editReceipt'}):
+            return self.queue_view(tid,auth,owner,data.get('editReceipt'))
         if route=='api/queue/change' and 'op' in data and 'request' in data:return self.queue_change(tid,owner,data,auth)
         if route=='api/options' and set(data)<={'id','refresh'}:return self.options(tid,auth,data.get('refresh') is True)
         if route=='api/options/set':return self.settings(tid,owner,data,auth)

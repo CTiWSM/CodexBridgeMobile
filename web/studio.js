@@ -32,6 +32,7 @@ function studioMsg(t='',error=false){
 function buttons(...items){foot.replaceChildren(...items);foot.hidden=!items.length}
 function openSheet(title,back=null){
  if(!session||posting||sheetBusy)return 0;
+ forgetEditCheck();releaseQueueImages();
  sheetParent=back;const v=++sheetVersion;
  $('studioTitle').textContent=title;$('studioExtra').hidden=true;studioMsg();pad.replaceChildren();buttons();
  if(!studio.open)studio.showModal();
@@ -43,6 +44,7 @@ function leaveSheet(back=false){
  if(sheetBusy)return;
  const parent=sheetParent;sheetParent=null;
  if(back&&parent){parent();return}
+ forgetEditCheck();releaseQueueImages();
  ++sheetVersion;studio.close();pad.replaceChildren();buttons();studioMsg();$('studioExtra').onclick=null;
 }
 function answerAsk(decision){
@@ -78,7 +80,7 @@ function paintControls(){
  $('modelMenu').textContent=modelLabel(c)+' ▾';
  $('fastToggle').classList.toggle('fastOn',!!c?.verified&&!!c.speed&&c.speed!=='default');
  $('fastToggle').title=c?.verified?L("最近核验 · ")+speedLabel(c.speed):L("查看生成速度");
- $('route').textContent=routeName();$('queueN').hidden=!queueCount;$('queueN').textContent=L("排队 ")+queueCount;
+ $('route').textContent=routeName();paintQueueLink();
  $('activeLine').hidden=!liveTask||(!controlInfo?.live&&!!queueCount);$('stopLive').hidden=!controlInfo?.live||!liveTask;
  $('sendMode').hidden=!liveTask;
  $('sendMode').textContent=({queue:L("排队"),steer:L("追加"),replace:L("停止后发")})[sendKind]+' ▾';
@@ -266,11 +268,12 @@ async function queuePage(back=null,flash=''){
  const id=selected,n=openSheet(L("消息队列"),back);
  if(!id||!n)return;
  const again=msg=>queuePage(back,msg);
- commands(L("刷新"),()=>again());studioMsg(L("正在读取 Windows 队列…"));
+ commands(pendingEdit(id)?L("核对修改"):L("刷新"),()=>again());studioMsg(L("正在读取 Windows 队列…"));
  try{
-  const {items,revision:version}=await api('queue',{id});
+  const {q:{items,revision:version},outcome}=await readQueue(id,n);
   if(!sheetValid(n)||id!==selected)return;
-  studioMsg(flash);
+  commands(L("刷新"),()=>again());
+  if(outcome)studioMsg(outcome[0],outcome[1]);else studioMsg(flash);
   const title=findThread().title;
   pad.append(describe(title+' · '+items.length+L(" 条")));
   if(!items.length){pad.append(el('div','empty',L("当前没有排队的消息")));return}
@@ -290,20 +293,27 @@ async function queuePage(back=null,flash=''){
   }
   function editor(row){
    if(sheetBusy||dirty()||!row.editable)return;
+   releaseQueueImages();
    const old=pad.scrollTop;pad.replaceChildren();$('studioExtra').hidden=true;studioMsg();
    const text=el('textarea','queueText');text.id='editQueueText';text.maxLength=16000;text.value=row.text;
    const count=describe('');const label=()=>count.textContent=text.value.length+' / 16,000';
    text.oninput=label;label();
    pad.append(describe(title+L(" · 编辑排队指令")),text,count);
-   if(row.attachments.length)pad.append(attachmentCards(row.attachments));
+   if(row.attachments.length)pad.append(queueAttachments(row,version,id));
    if(row.attachments.length||row.other)pad.append(describe(L("仅修改文字，保留原有附件及其顺序。")));
-   const cancel=()=>{sheetParent=back;pad.replaceChildren(describe(title+' · '+items.length+L(" 条")),list);draw();pad.scrollTop=old;commands(L("刷新"),()=>again());studioMsg()};
+   const cancel=()=>{
+    if(sheetBusy)return;
+    if(pendingEdit(id)||text.readOnly){void again();return}
+      sheetParent=back;
+      pad.replaceChildren(describe(title+' · '+items.length+L(" 条")),list);
+      draw();pad.scrollTop=old;
+      commands(L("刷新"),()=>again());studioMsg();
+     };
    sheetParent=cancel;
    buttons(actionButton(L("放弃编辑"),cancel,'secondary'),actionButton(L("保存修改"),async()=>{
-    if(sheetBusy)return;
-    if(!text.value.trim()){studioMsg(L("请输入指令。"),true);return}
+    if(sheetBusy||text.readOnly)return;
     if(text.value===row.text){cancel();return}
-    await change('edit',{item:row.id,text:text.value},L("已修改，附件保持不变。"));
+    await saveQueueEdit(id,n,row,version,text,again);
    },'primary'));
    text.focus();
   }
@@ -312,6 +322,7 @@ async function queuePage(back=null,flash=''){
    order.splice(j,0,...order.splice(i,1));draw();
   }
   function draw(){
+   releaseQueueImages();
    list.replaceChildren();const unsaved=dirty();
    order.forEach((row,i)=>{
     const card=el('article','queueCard');card.dataset.qid=row.id;
@@ -336,7 +347,7 @@ async function queuePage(back=null,flash=''){
      opts.append(actionButton(v,()=>shift(i,j)));
     }
     card.append(head,text);
-    if(row.attachments.length)card.append(attachmentCards(row.attachments));
+    if(row.attachments.length)card.append(queueAttachments(row,version,id));
     else if(row.other)card.append(describe(L("另含 ")+row.other+L(" 项原生输入")));
     if(!row.editable)card.append(describe(L("含特殊输入或超长内容，请在 Windows 编辑。")));
     card.append(actions,opts);list.append(card);
@@ -346,5 +357,5 @@ async function queuePage(back=null,flash=''){
    else buttons();
   }
   draw();
- }catch(e){if(sheetValid(n))studioMsg(explain(e),true)}
+ }catch(e){if(editActive(id,n))queueError(id,e,flash)}
 }
