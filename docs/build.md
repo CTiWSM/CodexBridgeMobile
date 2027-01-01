@@ -57,3 +57,7 @@ The tests cover queue previews, interrupted edits, selection, equations, file re
 | <img src="images/en-model.png" alt="Synthetic model settings" width="305"> | <img src="images/zh-model.png" alt="合成数据的模型设置" width="305"> |
 
 Windows regression tests, synthetic chat and native-channel simulations, signing identity comparison, MSI extraction and isolated service startup cover the release builds. The question helper depends on the foreground UI of the installed desktop client. A fresh-machine installation and end-to-end physical Android test of the public distribution remain separate checks. To run the question simulations with Playwright available, run `node tests/questions_ui.cjs` from the repository root.
+
+## Verify enrollment and delivery
+
+With Playwright for Node.js and Chromium installed, run `node tests/enroll_send.cjs`. Set `CBM_CHROME` for an existing Chrome binary. The tests simulate the Android message channel and a paired browser. All requests are intercepted. They exercise a new enrollment, delayed history, stale list responses, missing attachments, unconfirmed delivery and multiple drafts.

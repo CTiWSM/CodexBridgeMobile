@@ -417,7 +417,7 @@ function showPrefs(){
  if(!session||posting||$('prefs').open)return;
  const item=threads.find(t=>t.id===selected);
  $('netDetails').textContent=$('route').textContent;
- $('version').textContent=(modern?'Android 1.7.0':L("浏览器"))+' · Windows 1.7.0';
+ $('version').textContent=(modern?'Android 1.7.1':L("浏览器"))+' · Windows 1.7.1';
  $('syncAt').textContent=offline?L("同步中断"):syncTime?new Date(syncTime).toLocaleTimeString('zh-CN'):L("待同步");
  $('contextActions').hidden=true;
  $('confirmStyle').value=storage?.confirm||'smart';

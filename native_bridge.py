@@ -38,7 +38,7 @@ class RPC:
         self.seq=0
         threading.Thread(target=self.reader,daemon=True).start()
         try:
-            self.rpc('initialize',{'clientInfo':{'name':'codex_bridge_mobile','title':'Codex Bridge Mobile','version':'1.7.0'},
+            self.rpc('initialize',{'clientInfo':{'name':'codex_bridge_mobile','title':'Codex Bridge Mobile','version':'1.7.1'},
                      'capabilities':{'experimentalApi':True}})
             self.send({'method':'initialized'})
         except Exception:

@@ -1,5 +1,17 @@
 'use strict';
 const lexicon={
+  "重新检查": "Check again",
+  "请选择对话": "Choose a conversation",
+  "正在保存附件": "Saving attachments",
+  "正在读取对话，完成后即可发送": "Loading conversation. You can send when it is ready.",
+  "请先核对缺失的附件": "Check the missing attachments first.",
+  "请先输入消息": "Enter a message first.",
+  "上次投递待核实，请先检查原对话": "Check the previous delivery in the conversation first.",
+  "暂时无法同步，可继续编辑": "Sync failed. You can keep editing.",
+  "同步失败": "Sync failed",
+  "暂时无法读取对话。": "Could not load the conversation.",
+  "发送条件已变化，消息未提交，请重新核对。": "The conversation changed. Nothing was sent. Review the draft again.",
+  "目标对话暂不可用，请刷新名单": "Conversation unavailable. Refresh the list.",
   "请先在电脑上配对此浏览器。": "Pair this browser on your computer first.",
   "密码错误，请重新输入。": "Incorrect password. Please try again.",
   "尝试过于频繁，请稍后再试。连续输错请等待 5 分钟。": "Too many attempts. Wait five minutes before trying again.",

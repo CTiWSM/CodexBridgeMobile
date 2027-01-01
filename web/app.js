@@ -256,11 +256,39 @@ function render(data,older,first){
  box.replaceChildren(...children);observeImages();
  if(older)t.scrollTop=y+(t.scrollHeight-h);else if(first||near)t.scrollTop=t.scrollHeight;
 }
+// Only a successful, current history response can release the initial block.
+// A readiness check reads history. It never replays a send.
+let reviewHint='';
+function statusLine(before){
+ const bar=el('div','sendStatus'),label=el('span'),retry=el('button','text',L("重新检查"));
+ bar.hidden=true;label.setAttribute('role','status');retry.type='button';
+ retry.onclick=()=>{if(session&&review&&!loading&&!posting)void sync()};
+ bar.append(label,retry);$(before).before(bar);
+ return {bar,label,retry};
+}
+const sendHints=[statusLine('composer'),statusLine('longBar')];
+function updateSendState(){
+ const missingFile=needsFiles(selected);
+ const reason=!selected?L("请选择对话"):posting?L("正在提交"):sealedBusy?L("正在保存附件"):
+   review?reviewHint||L("正在读取对话，完成后即可发送"):
+   missingFile?L("请先核对缺失的附件"):!$('body').value.trim()?L("请先输入消息"):'';
+ const send=$('send'),full=$('longSend');
+ send.disabled=full.disabled=!!reason;
+ send.title=full.title=reason||L("发送消息");
+ for(const {bar,label,retry} of sendHints){
+  const expanded=bar.parentElement===$('largeEditor');
+  const hasReview=receiptData?.phase==='uncertain'&&!$('receipt').hidden&&!$('verifySend').hidden;
+  const display=!!selected&&!posting&&!sealedBusy&&(expanded?review||missingFile:review&&!hasReview);
+  bar.hidden=!display;
+  if(label.textContent!==(display?reason:''))label.textContent=display?reason:'';
+  retry.hidden=!review||loading;
+ }
+}
 function compose(){
  const f=$('body');f.style.height='auto';f.style.height=Math.min(f.scrollHeight,Math.floor(window.innerHeight*.20))+'px';
  $('plusFiles').disabled=posting||!selected||review||sealedBusy;
  f.readOnly=posting;
- $('send').disabled=posting||!selected||!f.value.trim()||review||needsFiles(selected)||sealedBusy;
+ updateSendState();
  $('expandDraft').disabled=$('modelMenu').disabled=$('fastToggle').disabled=posting||!selected;
 }
 function paintList(){renderInbox()}
@@ -292,7 +320,7 @@ async function selectThread(id,skipAnchor=false){
   clearReceipt();selected=id;seq++;loading=false;turns=[];cursor=null;signature='';
   questionBadge();$('body').value=draftMap.get(id)||'';$('title').textContent=entry.title;$('mode').textContent=L("正在同步");
   showFiles();openState(id,skipAnchor);$('transfer').hidden=true;
-  $('messages').replaceChildren(el('div','empty',L("读取对话…")));$('more').hidden=true;$('pending').hidden=true;review=true;note();compose();
+  $('messages').replaceChildren(el('div','empty',L("读取对话…")));$('more').hidden=true;$('pending').hidden=true;review=true;reviewHint='';note();compose();
  }
  await sync();
 }
@@ -302,9 +330,13 @@ function schedule(){
 }
 async function sync(older=false){
  if(!session||!selected||loading||document.hidden)return;
- if(!older&&!posting&&document.querySelector('dialog[open]:is(#drawer,#prefs,#studio,#outbox,#receive,#largeEditor,#records,#lookup,#viewer,#questionPanel)')){schedule();return}
+ // A full-screen draft can be opened before the first history page arrives.
+ // Keep the existing foreground cadence only until that block is resolved.
+ if(!older&&!posting&&(($('largeEditor').open&&!review)||
+    document.querySelector('dialog[open]:is(#drawer,#prefs,#studio,#outbox,#receive,#records,#lookup,#viewer,#questionPanel)'))){schedule();return}
  clearTimeout(timer);
  const s=++seq,id=selected;loading=true;
+ if(review)updateSendState();
  try{
   const data=await api('messages',{id,page:older?cursor:null,touch:touched});touched=false;
   if(id!==selected||s!==seq)return;
@@ -319,7 +351,8 @@ async function sync(older=false){
    if(data.activity)updateActivity(id,data.activity);
    $('mode').textContent=!tail?L("已连接"):!tail.ended&&['interrupted','inProgress'].includes(tail.state)?L("等待回答"):labels[tail.state]||L("已同步");
    $('pending').hidden=!data.queue.length;$('queuedCount').textContent=L("排队中 ")+data.queue.length+(data.queueMore?'+':'')+L(" 条");
-   review=data.pendingReview;
+   review=!!data.pendingReview;
+   reviewHint=review?L("上次投递待核实，请先检查原对话"):'';
    if(!posting||data.delivery?.mid===currentMid){
     reconcileReceipt(id,data);
     if(!posting)note();
@@ -333,8 +366,15 @@ async function sync(older=false){
    compose();
   }else render(data,true,false);
  }catch(e){
-  if(id===selected&&s===seq&&e.message!=='STALE'){$('dot').classList.add('offline');alertText(explain(e));if(['DESKTOP','TIMEOUT','REJECTED'].includes(e.message))showOffline();review=true;compose()}
- }finally{if(id===selected&&s===seq){loading=false;schedule()}}
+  if(id===selected&&s===seq&&e.message!=='STALE'){
+   $('dot').classList.add('offline');alertText(explain(e));
+   if(['DESKTOP','TIMEOUT','REJECTED'].includes(e.message))showOffline();
+   review=true;reviewHint=L("暂时无法同步，可继续编辑");
+   $('mode').textContent=L("同步失败");
+   if(!signature&&!historyReading&&!older)$('messages').replaceChildren(el('div','empty',L("暂时无法读取对话。")));
+   compose();
+  }
+ }finally{if(id===selected&&s===seq){loading=false;updateSendState();schedule()}}
 }
 let reported='',currentMid='',receiptData=null,checkingDelivery=false,receiptTimer;
 function clearReceipt(keep=false){
@@ -392,6 +432,7 @@ function reconcileReceipt(id,data){
  const found=data.recent.find(x=>x.mid===stale?.mid);
  if(found&&['queued','delivered'].includes(found.stage)){
   if($('body').value===stale.text&&stale.batch===(attachments.get(id)||[]).map(f=>f.id).join(',')){
+   if($('largeEditor').open&&$('longText').value===stale.text){$('longText').value='';largeCount()}
    $('body').value='';clearFiles(id);showFiles();$('transfer').hidden=true;draftMap.delete(id);clearSent(id);
   }
   pendingMap.delete(id);

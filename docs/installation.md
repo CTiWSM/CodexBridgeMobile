@@ -1,6 +1,6 @@
 # Install and recover / 安装与恢复
 
-[English](#windows-and-android) · [简体中文](#中文指南) · [Release files](https://github.com/CTiWSM/CodexBridgeMobile/releases/tag/v1.6.0)
+[English](#windows-and-android) · [简体中文](#中文指南) · [Release files](https://github.com/CTiWSM/CodexBridgeMobile/releases/tag/v1.7.1)
 
 ## Windows and Android
 
@@ -9,11 +9,11 @@
 Download the Windows MSI, Android APK and SHA256SUMS.txt from the same release. From the download directory run the following in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.6.0-windows-x64.msi
-Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.6.0-android.apk
+Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.7.1-windows-x64.msi
+Get-FileHash -Algorithm SHA256 -LiteralPath .\CodexBridgeMobile-1.7.1-android.apk
 ```
 
-Compare the full values. A checksum checks downloaded bytes. The Windows installer does not have an Authenticode signature. If you cannot verify its source, stop. If you have Android SDK tools, use `apksigner verify --print-certs` to verify the APK. The v1.6.0 release signer certificate SHA-256 is `f18b936baa7124b488380d5b4260de89163f54a56da42463155ad7430dfc7924`.
+Compare the full values. A checksum checks downloaded bytes. The Windows installer does not have an Authenticode signature. If you cannot verify its source, stop. If you have Android SDK tools, use `apksigner verify --print-certs` to verify the APK. The v1.7.1 release signer certificate SHA-256 is `f18b936baa7124b488380d5b4260de89163f54a56da42463155ad7430dfc7924`.
 
 ### Configure the PC
 

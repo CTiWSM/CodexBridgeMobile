@@ -38,7 +38,6 @@ function largeCount(){
  const u=undoMemory.get(selected);
  $('draftUndo').disabled=!u?.at;$('draftRedo').disabled=!u||u.at>=u.list.length-1;
  $('wordCount').textContent=$('longText').value.length.toLocaleString()+' / 16,000';
- $('longSend').disabled=$('send').disabled;
 }
 function editBack(delta){
  const u=undoMemory.get(selected);if(!u)return;
@@ -305,7 +304,11 @@ function beginSend(){
  $('confirm').showModal();$('no').focus();
 }
 async function submitProposal(){
- if(!session||posting||review||sealedBusy)return;
+ if(!session||posting||!sendReview)return;
+ if(review||sealedBusy||needsFiles(selected)){
+  sendReview=null;$('confirm').close();compose();
+  note(L("发送条件已变化，消息未提交，请重新核对。"));return;
+ }
  const p=sendReview;sendReview=null;$('confirm').close();
  if(!matching(p)){alertText(L("目标、内容或任务状态已变化，请重新确认。"));return}
  const {id,text,at:gen}=p,files=channelKeys(id);
@@ -343,7 +346,7 @@ async function submitProposal(){
    pendingMap.delete(id);note();if(response.delivery)showReceipt(response.delivery);
    alertText(response.stage==='rejected'?L("Windows 拒绝了提交，可在发件箱恢复编辑。"):L("原投递已撤回或已核对，请先检查原对话。"));return;
   }
-  if(!doneStage(response.stage)){review=true;note();showReceipt(response.delivery);alertText(errors.UNCERTAIN);return}
+  if(!doneStage(response.stage)){review=true;reviewHint=L("上次投递待核实，请先检查原对话");note();showReceipt(response.delivery);alertText(errors.UNCERTAIN);return}
   clearFiles(id);showFiles();$('transfer').hidden=true;pendingMap.delete(id);
   if($('body').value===text){$('body').value='';draftMap.delete(id);clearSent(id)}
   forceReview.delete(id);recentInput.set(id,text);undoMemory.set(id,{list:[''],at:0,time:0});

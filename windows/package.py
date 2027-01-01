@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,importlib.metadata as md,os,shutil,subprocess,sys,uuid
 import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='1.7.0'
+VERSION='1.7.1'
 NS='http://schemas.microsoft.com/wix/2006/wi'
 def element(parent,tag,**props):
     return ET.SubElement(parent,tag,props)

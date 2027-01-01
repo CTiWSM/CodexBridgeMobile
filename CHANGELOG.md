@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.7.0 (unreleased)
+## 1.7.1
+
+- Open newly enrolled conversations from the accepted list immediately. Ignore older list replies after a change.
+- Keep Send synchronized between the normal and full-screen editors. Retry a failed read without submitting, and protect the existing draft if confirmation becomes stale.
+- Keep missing attachments and unresolved prior deliveries blocked. Add 13 isolated Android channel and browser scenarios.
+- Includes the 1.7.0 changes below. Update the Android app and Windows service together.
+
+## 1.7.0 (previously on main)
 
 Build the Windows service and Android app together to use this version. The connection remains Android to Windows. The existing enrollment and certificate checks still apply.
 

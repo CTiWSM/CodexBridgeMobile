@@ -96,3 +96,7 @@
 .queueShot small{font-size:12px;color:var(--quiet)}
 #studioBar button:disabled{opacity:.55}
 .queueText[readonly]{color:var(--quiet)}
+.sendStatus:not([hidden]){display:flex;align-items:center;gap:8px;margin:0 8px 5px;font-size:12px;line-height:1.5;color:var(--quiet)}
+.sendStatus span{flex:1;min-width:0}
+.sendStatus button.text{flex:none;font-size:13px;padding:3px 5px;min-height:34px}
+#largeEditor .sendStatus{flex:none;margin:0 16px 6px}

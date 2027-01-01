@@ -1,4 +1,4 @@
-/* Mobile workspace 1.7.0 */
+/* Mobile workspace 1.7.1 */
 :root{--mist:#f0f6f3;--softblue:#eaf2fc;--blue:#306dad;--red:#aa531a;--warm:#fff1e0}
 @media(prefers-color-scheme:dark){:root{--mist:#1a2c2a;--softblue:#183350;--blue:#a8d0ff;--red:#ffbc8d;--warm:#483222}}
 #chat header{padding:7px 10px;gap:3px}

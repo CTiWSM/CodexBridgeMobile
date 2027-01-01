@@ -61,30 +61,47 @@ function emptyLibrary(){
  $('messages').replaceChildren(el('div','empty',L('点左上角菜单，新建对话或从 Windows 纳入已有对话。')));
  $('pending').hidden=$('more').hidden=true;note();alertText();showFiles();compose();
 }
+// The mutation receipt is the roster. Keep current activity until the next poll.
+// A failed follow-up list request must never leave the old recipient active.
+let rosterChange=0;
 async function applySelection(data,prefer){
+ if(!session)return;
  const before=selected;
+ ++rosterChange;
+ activityStamp=data.activity||'';revision=data.version;
  if(!data.activity){
-  const refreshed=await api('list');
-  if(refreshed.version===data.version)data=refreshed;
+  const known=new Map(threads.map(t=>[t.id,t]));
+  threads=data.threads.map(t=>({...known.get(t.id),...t}));
+ }else{
+  threads=data.threads;updateNetwork(data);
  }
- activityStamp=data.activity||'';revision=data.version;threads=data.threads;updateNetwork(data);
  for(const id of new Set([...draftMap.keys(),...attachments.keys(),before])){
   if(!threads.some(t=>t.id===id)){clearFiles(id);draftMap.delete(id);pendingMap.delete(id);if(questionUI.thread===id)clearQuestionUI()}
  }
  paintList();questionBadge();
  if(!threads.length){emptyLibrary();if(!$('drawer').open)openDrawer();return}
- if(!threads.some(t=>t.id===before))selected='';
+ if(!threads.some(t=>t.id===before)){selected='';if(before)emptyLibrary()}
+ if(prefer&&!scopeAllowed(prefer)){
+  if(selected)saveCurrent();
+  emptyLibrary();openDrawer();
+  $('inboxNet').textContent=L("目标对话暂不可用，请刷新名单");
+  return;
+ }
  if(prefer)await selectThread(prefer);else if(!selected){emptyLibrary();if(!$('drawer').open&&!document.querySelector('dialog[open]'))openDrawer()}
  else $('title').textContent=threads.find(t=>t.id===selected).title;
 }
 async function checkSelection(){
  if(!session||document.hidden||checking||editing||posting||sealedBusy||bioBusy||$('catalogDialog').open||studio.open||$('largeEditor').open)return;
- const start=revision;checking=true;
+ const start=revision,change=rosterChange,g=epoch;
+ const outdated=()=>!session||epoch!==g||revision!==start||change!==rosterChange||
+  editing||posting||sealedBusy||$('catalogDialog').open||$('largeEditor').open;
+ checking=true;
  try{
   const data=await api('list');
-  if(session)updateNetwork(data);
-  if(!editing&&!posting&&revision===start&&(data.version!==revision||data.activity!==activityStamp))await applySelection(data);
- }catch(e){if(e.message!=='STALE'){updateNetwork({stale:true});alertText(explain(e))}}
+  if(outdated())return;
+  if(data.version!==revision||data.activity!==activityStamp)await applySelection(data);
+  else updateNetwork(data);
+ }catch(e){if(e.message!=='STALE'&&!outdated()){updateNetwork({stale:true});alertText(explain(e))}}
  finally{checking=false}
 }
 setInterval(checkSelection,8000);

@@ -12,17 +12,19 @@
 
 本项目由社区独立维护，与 OpenAI、Microsoft 和 Tailscale 无隶属关系。使用了实验性的 Codex app-server 接口。使用和分发前请阅读[自定义许可协议](LICENSE)。
 
-**main 分支 · 1.7.0 源码预览**　[编辑排队指令时核对同名截图](#这条排队指令配的是哪张截图)，在应用内打开最近下载的文件，长按正文选字。体验这些功能需[同时构建 Windows 和 Android 两端](docs/build.md)。下方安装包仍为 1.6.0。
+**1.7.1** · 纳入对话后可以先输入。同步完成时，普通输入框和全屏编辑器的发送按钮会一起启用。读取失败时点「重新检查」只刷新状态，不会代发。还可在[编辑排队指令时核对截图](#这条排队指令配的是哪张截图)。
 
-## 下载 v1.6.0
+请先保存草稿，同时更新 Windows 服务和 Android 安装包。此版本用于 Android 连接 Windows。
+
+## 下载 v1.7.1
 
 | 设备 | 安装包 | 使用条件 |
 | --- | --- | --- |
-| 电脑 | [Windows x64 安装程序](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-windows-x64.msi) | Windows 10/11 x64，Codex 桌面客户端已启动并登录 |
-| 手机 | [Android 通用安装包](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-android.apk) | Android 11 及以上、相机和更新后的系统 WebView |
+| 电脑 | [Windows x64 安装程序](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.7.1/CodexBridgeMobile-1.7.1-windows-x64.msi) | Windows 10/11 x64，Codex 桌面客户端已启动并登录 |
+| 手机 | [Android 通用安装包](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.7.1/CodexBridgeMobile-1.7.1-android.apk) | Android 11 及以上、相机和更新后的系统 WebView |
 | 浏览器 | 使用电脑提供的 HTTPS 网页 | 可选，需单独信任自己电脑导出的公共 CA |
 
-请先核对[文件校验值](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/SHA256SUMS.txt)。Windows 安装包**未签名**，Android 安装包使用项目独立的发布证书签名。正常使用无需自行安装 Python、配置开发环境、开启 USB 调试或提供额外的 OpenAI API 密钥。原有 Codex 账号的用量限制仍然生效。
+请先核对[文件校验值](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.7.1/SHA256SUMS.txt)。Windows 安装包**未签名**，Android 安装包使用项目独立的发布证书签名。正常使用无需自行安装 Python、配置开发环境、开启 USB 调试或提供额外的 OpenAI API 密钥。原有 Codex 账号的用量限制仍然生效。
 
 ## 电脑的局域网地址变了怎么办
 
@@ -40,7 +42,7 @@
 
 ## 这条排队指令配的是哪张截图
 
-**以下功能已进入 1.7.0 源码。** 打开消息队列，点「编辑」。示例中的两张图都叫 `capture.png`，从缩略图上就能分辨南站和北站。点开可放大、左右切换。修改文字会保留原附件和顺序。
+打开消息队列，点「编辑」。示例中的两张图都叫 `capture.png`，从缩略图上就能分辨南站和北站。点开可放大、左右切换。修改文字会保留原附件和顺序。
 
 <img src="docs/images/zh-queued-edit.png" width="290" alt="排队指令下方展示两张同名但内容不同的截图">
 

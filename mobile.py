@@ -223,7 +223,7 @@ class Site:
             reader=shared_reader(host,device)
             result=await asyncio.to_thread(inbox.view,reader) if inbox else snapshot()
             if not await asyncio.to_thread(allowed):return issue('LOCKED',401)
-            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.7.0',
+            return JSONResponse({**result,'route':self.routes[local]['kind'],'scope':sha('v133|'+reader),'release':'1.7.1',
                 'deviceLabel':reader[-8:] if reader.startswith('phone-') else None,
                 'directReply':device_allowed(reader),'label':self.routes[local].get('label','LAN')})
         if path=='api/notices/setup' and set(data)=={'on'}:

@@ -12,17 +12,19 @@
 
 This independent community project uses the experimental Codex app-server protocol. It is unaffiliated with OpenAI, Microsoft and Tailscale. See the [custom license](LICENSE) before using or distributing it.
 
-**On main · 1.7.0 source preview** — [Check which screenshot goes with a queued edit](#which-screenshot-goes-with-this-edit), reopen recent downloads and select reply text with a long press. [Build both components](docs/build.md) to try these changes. The installers below are still 1.6.0.
+**1.7.1** · Add an existing conversation and start typing while it syncs. The compact and full-screen editors enable **Send** together. If loading fails, select **Check again** to refresh the conversation without sending. The [queue editor](#which-screenshot-goes-with-this-edit) also shows which screenshot belongs to a queued instruction.
 
-## Download v1.6.0
+Upgrade the Windows service and the Android APK together. Save your drafts first. This release connects Android to Windows.
+
+## Download v1.7.1
 
 | Device | Package | Requirements |
 | --- | --- | --- |
-| Computer | [Windows x64 installer](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-windows-x64.msi) | Windows 10/11 x64 and a running, signed-in Codex desktop client |
-| Phone | [Universal Android APK](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/CodexBridgeMobile-1.6.0-android.apk) | Android 11+ with camera and current Android System WebView |
+| Computer | [Windows x64 installer](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.7.1/CodexBridgeMobile-1.7.1-windows-x64.msi) | Windows 10/11 x64 and a running, signed-in Codex desktop client |
+| Phone | [Universal Android APK](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.7.1/CodexBridgeMobile-1.7.1-android.apk) | Android 11+ with camera and current Android System WebView |
 | Browser | Optional HTTPS client served by the PC | Trust the public CA from your own workstation first |
 
-Check the [release hashes](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.6.0/SHA256SUMS.txt). The Windows installer is **unsigned**. The Android APK is signed with the project's release certificate. No local build tools, ADB or separate OpenAI API key are required for normal use. Codex account limits still apply.
+Check the [release hashes](https://github.com/CTiWSM/CodexBridgeMobile/releases/download/v1.7.1/SHA256SUMS.txt). The Windows installer is **unsigned**. The Android APK is signed with the project's release certificate. No local build tools, ADB or separate OpenAI API key are required for normal use. Codex account limits still apply.
 
 ## When the PC address changes
 
@@ -40,7 +42,7 @@ On the same approved Windows adapter, network profile and subnet, Android checks
 
 ## Which screenshot goes with this edit?
 
-**Available in the 1.7.0 source.** Open the queue and tap **Edit**. Here both images are called `capture.png`. The thumbnails show which one is the south station. Tap either to zoom or swipe between them. Editing the text keeps both attachments in their original order.
+Open the queue and tap **Edit**. Here both images are called `capture.png`. The thumbnails show which one is the south station. Tap either to zoom or swipe between them. Editing the text keeps both attachments in their original order.
 
 <img src="docs/images/en-queued-edit.png" width="290" alt="Queue editor with two different charts named capture.png below the caption">
 
